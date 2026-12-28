@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.expo/
+.expo-shared/
+
+# Native build artifacts
+android/
+ios/
+dist/
+web-build/
+*.tsbuildinfo
+
+# Local signing & output binaries
+signing/
+*.jks
+*.keystore
+*.p12
+*.key
+*.idsig
+output/*.apk
+output/*.aab
+output/*.idsig
+
+# Local SDK / env
+.env
+.env.*
+local.properties
+.android-sdk/
