@@ -159,6 +159,7 @@ function parseStations(raw: unknown): AudioItem[] {
 
   for (const item of raw as RawRadioStation[]) {
     if (!item || typeof item !== 'object') continue;
+    if (item.lastcheckok === 0) continue;
     const rawName = sanitizeDisplayText(item.name, 100);
     const streamUrl = (item.url_resolved || item.url || '').trim();
     if (!rawName || !isSafePublicHttpsUrl(streamUrl)) continue;
@@ -182,7 +183,7 @@ function parseStations(raw: unknown): AudioItem[] {
         : 0;
     const rawFavicon = typeof item.favicon === 'string' ? item.favicon.trim() : '';
     const artworkUrl = isSafeArtworkUrl(rawFavicon) ? rawFavicon : undefined;
-    const subtitle = formatStationSubtitle(country, tags);
+    const subtitle = formatStationSubtitle(country, tags, codec, bitrateKbps);
 
     out.push({
       id,

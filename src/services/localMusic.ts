@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { AudioItem } from '../types/audio';
-import { fileExtension, stripFileExtension } from '../utils/format';
+import { fileExtension, formatLocalTrackTitle, stripFileExtension } from '../utils/format';
 import { isSafeLocalAudioUri, sanitizeDisplayText } from './security';
 
 const MAX_SCANNED_TRACKS = 1000;
@@ -75,9 +75,10 @@ export async function scanDeviceMusic(): Promise<AudioItem[]> {
 
         const rawName = sanitizeDisplayText(asset.filename, 120) || `Track ${asset.id}`;
         const ext = fileExtension(rawName);
+        const cleanTitle = formatLocalTrackTitle(stripFileExtension(rawName));
         collected.push({
           id: `ml:${asset.id}`,
-          title: stripFileExtension(rawName),
+          title: cleanTitle,
           subtitle: ext ? `Local Audio · ${ext}` : 'Local Audio',
           streamUrl: uri,
           isLiveRadio: false,
@@ -117,7 +118,7 @@ export async function pickLocalAudioFiles(): Promise<AudioItem[]> {
     const ext = fileExtension(rawName);
     out.push({
       id: `pick:${rawName}:${asset.size ?? 0}:${asset.lastModified ?? 0}`,
-      title: stripFileExtension(rawName),
+      title: formatLocalTrackTitle(stripFileExtension(rawName)),
       subtitle: ext ? `Imported · ${ext}` : 'Imported Audio',
       streamUrl: asset.uri,
       isLiveRadio: false,

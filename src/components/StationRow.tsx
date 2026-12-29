@@ -54,10 +54,12 @@ export function StationRow({
         <View style={styles.artWrap}>
           <StationArtwork
             uri={item.artworkUrl}
+            seed={item.id}
             title={item.title}
             isLiveRadio={item.isLiveRadio}
             size={52}
             borderRadius={10}
+            cropBorder={item.isLiveRadio}
           />
           {isCurrent ? (
             <View style={styles.eqOverlay}>

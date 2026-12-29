@@ -20,6 +20,7 @@ signing/
 output/*.apk
 output/*.aab
 output/*.idsig
+output/*.sha256
 
 # Local SDK / env
 .env

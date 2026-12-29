@@ -4,7 +4,20 @@ export type RepeatMode = 'off' | 'all' | 'one';
 
 export type SleepPreset = 0 | 15 | 30 | 45 | 60;
 
+export type PlayerThemeId = 'charcoal' | 'aurora' | 'sunset' | 'starfield' | 'synth';
+
+export type ArtworkStyle = 'cover' | 'vinyl' | 'cassette';
+
 export const SLEEP_PRESETS: readonly SleepPreset[] = [0, 15, 30, 45, 60];
+
+export const PLAYBACK_RATES: readonly number[] = [0.75, 1, 1.25, 1.5, 2];
+
+export interface Playlist {
+  id: string;
+  name: string;
+  items: AudioItem[];
+  createdAt: number;
+}
 
 export interface AudioItem {
   id: string;
@@ -46,6 +59,36 @@ export const RADIO_PRESETS: readonly RadioPreset[] = [
     path: '/json/stations/search?language=hindi&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=40',
   },
   {
+    id: 'bollywood90s',
+    label: '90s',
+    path: '/json/stations/search?name=90s&countrycode=IN&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=30',
+  },
+  {
+    id: 'punjabi',
+    label: 'Punjabi',
+    path: '/json/stations/search?language=punjabi&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=30',
+  },
+  {
+    id: 'tamil',
+    label: 'Tamil',
+    path: '/json/stations/search?language=tamil&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=30',
+  },
+  {
+    id: 'telugu',
+    label: 'Telugu',
+    path: '/json/stations/search?language=telugu&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=30',
+  },
+  {
+    id: 'marathi',
+    label: 'Marathi',
+    path: '/json/stations/search?language=marathi&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=30',
+  },
+  {
+    id: 'bhakti',
+    label: 'Bhakti',
+    path: '/json/stations/search?tag=devotional&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=30',
+  },
+  {
     id: 'chill',
     label: 'Chill',
     path: '/json/stations/search?tag=chill&hidebroken=true&is_https=true&order=votes&reverse=true&limit=40',
@@ -77,6 +120,10 @@ export interface AppSettings {
   lastPreset: string;
   shuffleEnabled: boolean;
   repeatMode: RepeatMode;
+  playerTheme: PlayerThemeId;
+  artworkStyle: ArtworkStyle;
+  daylightMood: boolean;
+  hideShortClips: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -84,4 +131,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lastPreset: 'india',
   shuffleEnabled: false,
   repeatMode: 'off',
+  playerTheme: 'aurora',
+  artworkStyle: 'cover',
+  daylightMood: false,
+  hideShortClips: true,
 };

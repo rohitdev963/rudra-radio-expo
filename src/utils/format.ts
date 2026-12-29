@@ -212,7 +212,12 @@ export function formatStationTitle(raw: string): string {
   return cleaned.replace(/\s+-\s+$/g, '').trim();
 }
 
-export function formatStationSubtitle(country?: string, rawTags?: string): string {
+export function formatStationSubtitle(
+  country?: string,
+  rawTags?: string,
+  codec?: string,
+  bitrateKbps?: number
+): string {
   const c = (country || '').trim();
   const cLower = c.toLowerCase();
   const tagList = (rawTags || '')
@@ -220,15 +225,42 @@ export function formatStationSubtitle(country?: string, rawTags?: string): strin
     .map((t) => t.trim())
     .filter((t) => t.length >= 2 && t.length <= 18)
     .filter((t) => t.toLowerCase() !== cLower)
-    .slice(0, 2)
+    .slice(0, 1)
     .map((t) => {
       if (t.toLowerCase() === 'lofi') return 'Lo-Fi';
       if (t.toLowerCase() === 'rnb') return 'R&B';
       return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
     });
 
-  const parts = [c, ...tagList].filter(Boolean);
+  const techParts: string[] = [];
+  if (bitrateKbps && bitrateKbps > 0) techParts.push(`${Math.round(bitrateKbps)}k`);
+  if (codec && codec.trim()) techParts.push(codec.trim().toUpperCase().slice(0, 6));
+  const tech = techParts.join(' ');
+
+  const parts = [c, ...tagList, tech].filter(Boolean);
   return parts.join(' · ') || 'Live Radio';
+}
+
+export function formatLocalTrackTitle(raw: string): string {
+  let clean = (raw || '')
+    .replace(/^(?:AudioCutter|OnWave|AUD|VID|Recording|Voice)[_\-\s]+/i, '')
+    .replace(/[_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s\-–—.:•·]+|[\s\-–—.:•·]+$/g, '')
+    .trim();
+  if (!clean) return 'Audio Track';
+
+  // Strip repeated artist prefix like "Apashe - Apashe - Good news"
+  const dupArtist = /^(.{2,28}?)\s*[-–—]\s*\1\s*[-–—]\s*(.+)$/i.exec(clean);
+  if (dupArtist) {
+    clean = `${dupArtist[1].trim()} - ${dupArtist[2].trim()}`;
+  }
+
+  // Drop ugly trailing capture timestamps if a readable prefix remains
+  const strippedTs = clean.replace(/\s+\d{8}(?:\s+\d{6,9})?(?:\s+\d+)?$/, '').trim();
+  if (strippedTs.length >= 3) clean = strippedTs;
+
+  return clean || 'Audio Track';
 }
 
 export function getMonogram(title: string): string {
@@ -237,8 +269,15 @@ export function getMonogram(title: string): string {
     .trim();
   if (!clean) return 'RR';
   const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) {
-    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  const alphaWords = words.filter((w) => /[a-zA-Z]/.test(w) && !/^\d+s$/i.test(w));
+
+  if (alphaWords.length >= 2) {
+    const a = alphaWords[0].replace(/[^a-zA-Z]/g, '')[0] ?? alphaWords[0][0];
+    const b = alphaWords[1].replace(/[^a-zA-Z]/g, '')[0] ?? alphaWords[1][0];
+    const pair = `${a}${b}`.toUpperCase();
+    if (pair.length === 2) return pair;
   }
-  return words[0].slice(0, 2).toUpperCase();
+  const single = (alphaWords[0] ?? words[0]).replace(/[^a-zA-Z0-9]/g, '');
+  if (single.length >= 2) return single.slice(0, 2).toUpperCase();
+  return `${single}R`.slice(0, 2).toUpperCase();
 }

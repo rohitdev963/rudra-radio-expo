@@ -1,18 +1,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppSettings, AudioItem, DEFAULT_SETTINGS } from '../types/audio';
-import { isSafeArtworkUrl, isSafeLocalAudioUri, isSafePublicHttpsUrl } from './security';
+import { AppSettings, AudioItem, DEFAULT_SETTINGS, Playlist } from '../types/audio';
+import { isSafeArtworkUrl, isSafeLocalAudioUri, isSafePublicHttpsUrl, sanitizeDisplayText } from './security';
 import { formatStationSubtitle, formatStationTitle } from '../utils/format';
 
 const KEYS = {
   favorites: '@rudra_radio_expo:favorites_v1',
   recents: '@rudra_radio_expo:recents_v1',
   imported: '@rudra_radio_expo:imported_music_v1',
+  customStations: '@rudra_radio_expo:custom_stations_v1',
+  playlists: '@rudra_radio_expo:playlists_v1',
   settings: '@rudra_radio_expo:settings_v1',
 } as const;
 
 const MAX_FAVORITES = 80;
 const MAX_RECENTS = 25;
 const MAX_IMPORTED = 200;
+const MAX_CUSTOM_STATIONS = 50;
+const MAX_PLAYLISTS = 30;
+const MAX_PLAYLIST_ITEMS = 200;
 
 function sanitizeItems(raw: unknown, allowLocal: boolean): AudioItem[] {
   if (!Array.isArray(raw)) return [];
@@ -41,7 +46,7 @@ function sanitizeItems(raw: unknown, allowLocal: boolean): AudioItem[] {
     out.push({
       id: item.id,
       title: isRadio ? formatStationTitle(rawTitle) : rawTitle,
-      subtitle: isRadio ? formatStationSubtitle(item.country, item.tags) || rawSubtitle : rawSubtitle,
+      subtitle: isRadio ? formatStationSubtitle(item.country, item.tags, item.codec, item.bitrateKbps) || rawSubtitle : rawSubtitle,
       streamUrl: item.streamUrl,
       artworkUrl: safeArt,
       isLiveRadio: isRadio,
@@ -118,6 +123,28 @@ export async function loadSettings(): Promise<AppSettings> {
         parsed.repeatMode === 'all' || parsed.repeatMode === 'one' || parsed.repeatMode === 'off'
           ? parsed.repeatMode
           : DEFAULT_SETTINGS.repeatMode,
+      playerTheme:
+        parsed.playerTheme === 'charcoal' ||
+        parsed.playerTheme === 'aurora' ||
+        parsed.playerTheme === 'sunset' ||
+        parsed.playerTheme === 'starfield' ||
+        parsed.playerTheme === 'synth'
+          ? parsed.playerTheme
+          : DEFAULT_SETTINGS.playerTheme,
+      artworkStyle:
+        parsed.artworkStyle === 'cover' ||
+        parsed.artworkStyle === 'vinyl' ||
+        parsed.artworkStyle === 'cassette'
+          ? parsed.artworkStyle
+          : DEFAULT_SETTINGS.artworkStyle,
+      daylightMood:
+        typeof parsed.daylightMood === 'boolean'
+          ? parsed.daylightMood
+          : DEFAULT_SETTINGS.daylightMood,
+      hideShortClips:
+        typeof parsed.hideShortClips === 'boolean'
+          ? parsed.hideShortClips
+          : DEFAULT_SETTINGS.hideShortClips,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -128,6 +155,107 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
   await AsyncStorage.setItem(KEYS.settings, JSON.stringify(settings));
 }
 
-export async function clearStoredList(key: 'favorites' | 'recents' | 'imported'): Promise<void> {
+export async function clearStoredList(key: 'favorites' | 'recents' | 'imported' | 'customStations' | 'playlists'): Promise<void> {
   await AsyncStorage.removeItem(KEYS[key]);
+}
+
+export async function loadCustomStations(): Promise<AudioItem[]> {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.customStations);
+    if (!raw) return [];
+    return sanitizeItems(JSON.parse(raw), false).filter((i) => i.isLiveRadio);
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCustomStations(items: AudioItem[]): Promise<void> {
+  const safe = items
+    .filter((i) => i.isLiveRadio && isSafePublicHttpsUrl(i.streamUrl))
+    .slice(0, MAX_CUSTOM_STATIONS);
+  await AsyncStorage.setItem(KEYS.customStations, JSON.stringify(safe));
+}
+
+function sanitizePlaylists(raw: unknown): Playlist[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Playlist[] = [];
+  const seen = new Set<string>();
+  for (const row of raw) {
+    if (!row || typeof row !== 'object') continue;
+    const p = row as Partial<Playlist>;
+    if (typeof p.id !== 'string' || !p.id || seen.has(p.id)) continue;
+    const name = sanitizeDisplayText(p.name, 48);
+    if (!name) continue;
+    seen.add(p.id);
+    out.push({
+      id: p.id,
+      name,
+      items: sanitizeItems(p.items, true).slice(0, MAX_PLAYLIST_ITEMS),
+      createdAt: typeof p.createdAt === 'number' && Number.isFinite(p.createdAt) ? p.createdAt : Date.now(),
+    });
+    if (out.length >= MAX_PLAYLISTS) break;
+  }
+  return out;
+}
+
+export async function loadPlaylists(): Promise<Playlist[]> {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.playlists);
+    if (!raw) return [];
+    return sanitizePlaylists(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+export async function savePlaylists(playlists: Playlist[]): Promise<void> {
+  const safe = sanitizePlaylists(playlists);
+  await AsyncStorage.setItem(KEYS.playlists, JSON.stringify(safe));
+}
+
+export interface BackupPayload {
+  version: number;
+  exportedAt: string;
+  favorites: AudioItem[];
+  customStations: AudioItem[];
+  playlists: Playlist[];
+  settings: AppSettings;
+}
+
+export function buildBackupJson(data: {
+  favorites: AudioItem[];
+  customStations: AudioItem[];
+  playlists: Playlist[];
+  settings: AppSettings;
+}): string {
+  const payload: BackupPayload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    favorites: data.favorites.filter((i) => i.isLiveRadio && isSafePublicHttpsUrl(i.streamUrl)).slice(0, MAX_FAVORITES),
+    customStations: data.customStations.filter((i) => i.isLiveRadio && isSafePublicHttpsUrl(i.streamUrl)).slice(0, MAX_CUSTOM_STATIONS),
+    playlists: sanitizePlaylists(data.playlists),
+    settings: data.settings,
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function parseBackupJson(raw: string): {
+  favorites: AudioItem[];
+  customStations: AudioItem[];
+  playlists: Playlist[];
+  settings: Partial<AppSettings>;
+} | null {
+  if (!raw || raw.length > 512_000) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<BackupPayload>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      favorites: sanitizeItems(parsed.favorites, false).filter((i) => i.isLiveRadio).slice(0, MAX_FAVORITES),
+      customStations: sanitizeItems(parsed.customStations, false).filter((i) => i.isLiveRadio).slice(0, MAX_CUSTOM_STATIONS),
+      playlists: sanitizePlaylists(parsed.playlists),
+      settings: parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {},
+    };
+  } catch {
+    return null;
+  }
 }

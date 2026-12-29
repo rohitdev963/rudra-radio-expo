@@ -5,20 +5,23 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AudioItem } from '../types/audio';
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
+import { CurvySearchBar } from '../components/CurvySearchBar';
 import { GlassPressable } from '../components/GlassPressable';
 import { StationRow } from '../components/StationRow';
+
+type MusicSort = 'az' | 'length' | 'format';
 
 interface MusicScreenProps {
   tracks: AudioItem[];
   importedCount: number;
   hasPermission: boolean;
   scanning: boolean;
+  hideShortClips: boolean;
   currentId?: string;
   isPlaying: boolean;
   bottomPadding: number;
@@ -26,6 +29,7 @@ interface MusicScreenProps {
   onRequestPermission: () => void;
   onRescan: () => void;
   onPickFiles: () => void;
+  onToggleHideShort: () => void;
   onPlayTrack: (item: AudioItem, list: AudioItem[]) => void;
   onPlayAllShuffle: (list: AudioItem[]) => void;
   onRemoveImported: (id: string) => void;
@@ -36,6 +40,7 @@ export function MusicScreen({
   importedCount,
   hasPermission,
   scanning,
+  hideShortClips,
   currentId,
   isPlaying,
   bottomPadding,
@@ -43,22 +48,39 @@ export function MusicScreen({
   onRequestPermission,
   onRescan,
   onPickFiles,
+  onToggleHideShort,
   onPlayTrack,
   onPlayAllShuffle,
   onRemoveImported,
 }: MusicScreenProps) {
   const [filter, setFilter] = useState('');
+  const [sortMode, setSortMode] = useState<MusicSort>('az');
+
+  const hiddenShortCount = useMemo(
+    () => tracks.filter((t) => t.durationMs && t.durationMs > 0 && t.durationMs < 30_000).length,
+    [tracks]
+  );
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    if (!q) return tracks;
-    return tracks.filter(
-      (t) =>
+    let list = tracks.filter((t) => {
+      if (hideShortClips && t.durationMs && t.durationMs > 0 && t.durationMs < 30_000) return false;
+      if (!q) return true;
+      return (
         t.title.toLowerCase().includes(q) ||
         t.subtitle.toLowerCase().includes(q) ||
         (t.album && t.album.toLowerCase().includes(q))
-    );
-  }, [tracks, filter]);
+      );
+    });
+    if (sortMode === 'length') {
+      list = [...list].sort((a, b) => (b.durationMs ?? 0) - (a.durationMs ?? 0));
+    } else if (sortMode === 'format') {
+      list = [...list].sort((a, b) => (a.codec ?? '').localeCompare(b.codec ?? '') || a.title.localeCompare(b.title));
+    } else {
+      list = [...list].sort((a, b) => a.title.localeCompare(b.title));
+    }
+    return list;
+  }, [tracks, filter, hideShortClips, sortMode]);
 
   const listHeader = (
     <View style={styles.headerBlock}>
@@ -107,22 +129,43 @@ export function MusicScreen({
 
       {tracks.length > 0 ? (
         <View>
-          <View style={styles.searchWrap}>
-            <Ionicons name="search" size={17} color={COLORS.inkDim} />
-            <TextInput
+          <View style={styles.searchOuter}>
+            <CurvySearchBar
               value={filter}
-              onChangeText={setFilter}
               placeholder="Filter songs, artists, albums"
-              placeholderTextColor={COLORS.inkDim}
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.searchInput}
+              onChangeText={setFilter}
+              onClear={() => setFilter('')}
+              reduceMotion={reduceMotion}
             />
-            {filter.length > 0 ? (
-              <GlassPressable onPress={() => setFilter('')} style={styles.clearBtn}>
-                <Ionicons name="close-circle" size={18} color={COLORS.inkDim} />
-              </GlassPressable>
-            ) : null}
+          </View>
+
+          <View style={styles.chipRow}>
+            {([['az', 'A–Z'], ['length', 'Longest'], ['format', 'Format']] as const).map(([key, label]) => {
+              const active = sortMode === key;
+              return (
+                <GlassPressable
+                  key={key}
+                  haptic
+                  scaleTo={0.95}
+                  onPress={() => setSortMode(key)}
+                  style={[styles.filterChip, active ? styles.filterChipActive : null]}
+                >
+                  <Text style={[styles.filterChipText, active ? styles.filterChipTextActive : null]}>
+                    {label}
+                  </Text>
+                </GlassPressable>
+              );
+            })}
+            <GlassPressable
+              haptic
+              scaleTo={0.95}
+              onPress={onToggleHideShort}
+              style={[styles.filterChip, hideShortClips ? styles.filterChipActive : null]}
+            >
+              <Text style={[styles.filterChipText, hideShortClips ? styles.filterChipTextActive : null]}>
+                {hiddenShortCount > 0 ? `Hide <30s (${hiddenShortCount})` : 'Hide <30s'}
+              </Text>
+            </GlassPressable>
           </View>
 
           <View style={styles.quickRow}>
@@ -172,6 +215,7 @@ export function MusicScreen({
           isCurrent={item.id === currentId}
           isPlaying={item.id === currentId && isPlaying}
           showDivider={index < filtered.length - 1}
+          trailingLabel={!item.durationMs && item.codec ? item.codec : undefined}
           onPress={() => onPlayTrack(item, filtered)}
           onRemove={item.source === 'picker' ? () => onRemoveImported(item.id) : undefined}
           reduceMotion={reduceMotion}
@@ -303,28 +347,32 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.ink,
   },
-  searchWrap: {
+  searchOuter: {
+    marginBottom: SPACING.sm + 2,
+  },
+  chipRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 44,
-    paddingHorizontal: 13,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.inputBg,
+    flexWrap: 'wrap',
+    gap: 7,
     marginBottom: SPACING.md,
-    gap: 8,
   },
-  searchInput: {
-    flex: 1,
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.inputBg,
+  },
+  filterChipActive: {
+    backgroundColor: COLORS.primary,
+  },
+  filterChipText: {
     fontFamily: FONTS.body,
-    fontSize: 15,
-    color: COLORS.ink,
-    paddingVertical: 9,
+    fontSize: 12,
+    color: COLORS.inkMuted,
   },
-  clearBtn: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
+  filterChipTextActive: {
+    fontFamily: FONTS.heading,
+    color: COLORS.obsidian,
   },
   quickRow: {
     flexDirection: 'row',

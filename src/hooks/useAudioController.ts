@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import {
   AudioStatus,
   requestNotificationPermissionsAsync,
@@ -8,7 +8,8 @@ import {
   useAudioPlayerStatus,
 } from 'expo-audio';
 import { AudioItem, RepeatMode, SleepPreset } from '../types/audio';
-import { isSafeLocalAudioUri, isSafePublicHttpsUrl } from '../services/security';
+import { fetchIcyStreamTitle } from '../services/icyMeta';
+import { isSafeArtworkUrl, isSafeLocalAudioUri, isSafePublicHttpsUrl } from '../services/security';
 
 interface UseAudioControllerOptions {
   autoReconnect: boolean;
@@ -36,6 +37,10 @@ export function useAudioController({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [sleepPreset, setSleepPresetState] = useState<SleepPreset>(0);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState(0);
+  const [volume, setVolumeState] = useState(1);
+  const [isMuted, setIsMuted] = useState(false);
+  const [playbackRate, setPlaybackRateState] = useState(1);
+  const [liveNowPlaying, setLiveNowPlaying] = useState<string | null>(null);
 
   const queueRef = useRef<AudioItem[]>([]);
   const indexRef = useRef(-1);
@@ -46,6 +51,11 @@ export function useAudioController({
   const retriedIdRef = useRef<string | null>(null);
   const lastFinishedKeyRef = useRef<string | null>(null);
   const sleepDeadlineRef = useRef(0);
+  const fadingOutRef = useRef(false);
+  const volumeRef = useRef(1);
+  const mutedRef = useRef(false);
+  const rateRef = useRef(1);
+  const positionRef = useRef(0);
   const notifPromptedRef = useRef(false);
   const audioModeReadyRef = useRef(false);
   const onItemStartedRef = useRef(onItemStarted);
@@ -53,6 +63,10 @@ export function useAudioController({
   queueRef.current = queue;
   indexRef.current = currentIndex;
   itemRef.current = currentItem;
+  positionRef.current = status.currentTime;
+  volumeRef.current = volume;
+  mutedRef.current = isMuted;
+  rateRef.current = playbackRate;
   autoReconnectRef.current = autoReconnect;
   shuffleRef.current = shuffleEnabled;
   repeatRef.current = repeatMode;
@@ -126,6 +140,7 @@ export function useAudioController({
         retriedIdRef.current = null;
       }
       lastFinishedKeyRef.current = null;
+      setLiveNowPlaying(null);
       setQueue(nextQueue);
       setCurrentIndex(nextIndex);
       setCurrentItem(item);
@@ -133,13 +148,20 @@ export function useAudioController({
 
       try {
         player.replace({ uri: item.streamUrl, name: item.title });
+        try {
+          player.volume = mutedRef.current ? 0 : volumeRef.current;
+          player.muted = mutedRef.current;
+          player.setPlaybackRate(item.isLiveRadio ? 1 : rateRef.current, 'high');
+        } catch {
+          // Safe fallback if native engine resets after play
+        }
         player.setActiveForLockScreen(
           true,
           {
             title: item.title,
             artist: item.subtitle,
             albumTitle: item.album || (item.isLiveRadio ? 'Rudra Radio' : 'Local Music'),
-            artworkUrl: item.artworkUrl && isSafePublicHttpsUrl(item.artworkUrl) ? item.artworkUrl : undefined,
+            artworkUrl: item.artworkUrl && isSafeArtworkUrl(item.artworkUrl) ? item.artworkUrl : undefined,
           },
           {
             isLiveStream: item.isLiveRadio,
@@ -207,14 +229,14 @@ export function useAudioController({
   const prevTrack = useCallback(() => {
     const q = queueRef.current;
     const item = itemRef.current;
-    if (item && !item.isLiveRadio && status.currentTime > 4) {
+    if (item && !item.isLiveRadio && positionRef.current > 4) {
       player.seekTo(0).catch(() => {});
       return;
     }
     if (q.length === 0) return;
     const prevIdx = indexRef.current <= 0 ? q.length - 1 : indexRef.current - 1;
     void activateSource(q[prevIdx], q, prevIdx);
-  }, [activateSource, player, status.currentTime]);
+  }, [activateSource, player]);
 
   const togglePlayPause = useCallback(() => {
     const item = itemRef.current;
@@ -307,7 +329,83 @@ export function useAudioController({
     }
   }, []);
 
-  // Sleep countdown interval
+  const setVolume = useCallback(
+    (next: number) => {
+      const clamped = Math.max(0, Math.min(1, next));
+      setVolumeState(clamped);
+      volumeRef.current = clamped;
+      const nextMuted = clamped <= 0.001;
+      setIsMuted(nextMuted);
+      mutedRef.current = nextMuted;
+      try {
+        player.muted = nextMuted;
+        player.volume = clamped;
+      } catch {
+        // ignore
+      }
+    },
+    [player]
+  );
+
+  const toggleMute = useCallback(() => {
+    const next = !mutedRef.current;
+    setIsMuted(next);
+    mutedRef.current = next;
+    try {
+      player.muted = next;
+      player.volume = next ? 0 : Math.max(0.1, volumeRef.current);
+    } catch {
+      // ignore
+    }
+  }, [player]);
+
+  const setPlaybackRate = useCallback(
+    (rate: number) => {
+      const clamped = Math.max(0.5, Math.min(2, rate));
+      setPlaybackRateState(clamped);
+      rateRef.current = clamped;
+      const item = itemRef.current;
+      if (item && !item.isLiveRadio) {
+        try {
+          player.setPlaybackRate(clamped, 'high');
+        } catch {
+          // ignore
+        }
+      }
+    },
+    [player]
+  );
+
+  // Experimental ICY StreamTitle reader (active foreground + live radio only)
+  useEffect(() => {
+    if (!currentItem || !currentItem.isLiveRadio || !status.playing) {
+      setLiveNowPlaying(null);
+      return;
+    }
+    let cancelled = false;
+    const url = currentItem.streamUrl;
+
+    const poll = () => {
+      if (cancelled || AppState.currentState !== 'active') return;
+      fetchIcyStreamTitle(url)
+        .then((title) => {
+          if (!cancelled && itemRef.current?.streamUrl === url) {
+            setLiveNowPlaying(title);
+          }
+        })
+        .catch(() => {});
+    };
+
+    const initial = setTimeout(poll, 2200);
+    const interval = setInterval(poll, 28_000);
+    return () => {
+      cancelled = true;
+      clearTimeout(initial);
+      clearInterval(interval);
+    };
+  }, [currentItem, status.playing]);
+
+  // Sleep countdown interval with smooth 3-second volume fade-out
   useEffect(() => {
     const timer = setInterval(() => {
       const deadline = sleepDeadlineRef.current;
@@ -315,18 +413,35 @@ export function useAudioController({
       const remainingMs = deadline - Date.now();
       if (remainingMs <= 0) {
         sleepDeadlineRef.current = 0;
+        fadingOutRef.current = false;
         setSleepPresetState(0);
         setSleepMinutesLeft(0);
         try {
           player.pause();
+          player.volume = mutedRef.current ? 0 : volumeRef.current;
         } catch {
           // ignore
         }
       } else {
+        if (remainingMs <= 3000) {
+          fadingOutRef.current = true;
+          try {
+            player.volume = Math.max(0.03, (mutedRef.current ? 0 : volumeRef.current) * (remainingMs / 3000));
+          } catch {
+            // ignore
+          }
+        } else if (fadingOutRef.current) {
+          fadingOutRef.current = false;
+          try {
+            player.volume = mutedRef.current ? 0 : volumeRef.current;
+          } catch {
+            // ignore
+          }
+        }
         const mins = Math.ceil(remainingMs / 60_000);
         setSleepMinutesLeft((prev) => (prev === mins ? prev : mins));
       }
-    }, 1000);
+    }, 300);
     return () => clearInterval(timer);
   }, [player]);
 
@@ -402,6 +517,10 @@ export function useAudioController({
     errorMessage,
     sleepPreset,
     sleepMinutesLeft,
+    volume,
+    isMuted,
+    playbackRate,
+    liveNowPlaying,
     playItem,
     playIndex,
     togglePlayPause,
@@ -412,5 +531,8 @@ export function useAudioController({
     removeFromQueue,
     clearQueue,
     setSleepTimer,
+    setVolume,
+    toggleMute,
+    setPlaybackRate,
   };
 }

@@ -1,8 +1,9 @@
-import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo } from 'react';
+import { ActivityIndicator, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AudioItem } from '../types/audio';
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
+import { EqBars } from './EqBars';
 import { GlassPressable } from './GlassPressable';
 import { StationArtwork } from './StationArtwork';
 
@@ -12,14 +13,18 @@ interface MiniPlayerProps {
   isBuffering: boolean;
   positionSec: number;
   durationSec: number;
+  accent?: string;
+  liveNowPlaying?: string | null;
+  reduceMotion?: boolean;
   onExpand: () => void;
   onTogglePlay: () => void;
   onNext: () => void;
+  onPrev?: () => void;
 }
 
 /**
- * Sleek detached dark floating bar (Apple Music style) with crisp white
- * transport icons and a subtle 1.5px hairline progress indicator at the bottom.
+ * Sleek detached dark floating bar (Apple Music style) with live EqBars,
+ * swipe left/right skip gestures, crisp transport icons, and a thin progress hairline.
  */
 export function MiniPlayer({
   item,
@@ -27,9 +32,13 @@ export function MiniPlayer({
   isBuffering,
   positionSec,
   durationSec,
+  accent = COLORS.primary,
+  liveNowPlaying,
+  reduceMotion = false,
   onExpand,
   onTogglePlay,
   onNext,
+  onPrev,
 }: MiniPlayerProps) {
   const ratio = item.isLiveRadio
     ? 1
@@ -37,8 +46,20 @@ export function MiniPlayer({
       ? Math.min(1, Math.max(0, positionSec / durationSec))
       : 0;
 
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gs) => Math.abs(gs.dx) > 22 && Math.abs(gs.dx) > Math.abs(gs.dy) * 1.4,
+        onPanResponderRelease: (_, gs) => {
+          if (gs.dx < -48) onNext();
+          else if (gs.dx > 48 && onPrev) onPrev();
+        },
+      }),
+    [onNext, onPrev]
+  );
+
   return (
-    <View style={styles.outer}>
+    <View style={styles.outer} {...panResponder.panHandlers}>
       <View style={styles.card}>
         <View style={styles.inner}>
           <GlassPressable
@@ -51,19 +72,32 @@ export function MiniPlayer({
           >
             <StationArtwork
               uri={item.artworkUrl}
+              seed={item.id}
               title={item.title}
               isLiveRadio={item.isLiveRadio}
               size={42}
               borderRadius={8}
+              cropBorder={item.isLiveRadio}
             />
             <View style={styles.textCol}>
               <Text numberOfLines={1} style={styles.title}>
                 {item.title}
               </Text>
               <View style={styles.metaRow}>
-                {item.isLiveRadio ? <View style={styles.liveDot} /> : null}
+                {isPlaying ? (
+                  <EqBars
+                    active
+                    size="sm"
+                    color={item.isLiveRadio ? COLORS.liveCoral : accent}
+                    reduceMotion={reduceMotion}
+                  />
+                ) : item.isLiveRadio ? (
+                  <View style={[styles.liveDot, { opacity: 0.45 }]} />
+                ) : null}
                 <Text numberOfLines={1} style={styles.subtitle}>
-                  {item.isLiveRadio ? `Live · ${item.subtitle}` : item.subtitle}
+                  {item.isLiveRadio
+                    ? liveNowPlaying || `Live · ${item.subtitle}`
+                    : item.subtitle}
                 </Text>
               </View>
             </View>
@@ -125,10 +159,10 @@ export function MiniPlayer({
 
 const styles = StyleSheet.create({
   outer: {
-    paddingHorizontal: 10,
-    paddingTop: 6,
-    paddingBottom: 6,
-    backgroundColor: COLORS.obsidian,
+    paddingHorizontal: 12,
+    paddingTop: 4,
+    paddingBottom: 4,
+    backgroundColor: 'transparent',
   },
   card: {
     borderRadius: RADIUS.lg - 2,

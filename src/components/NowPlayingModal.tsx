@@ -1,9 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
   Dimensions,
   Image,
+  Modal,
+  PanResponder,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,7 +14,11 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
+  ArtworkStyle,
   AudioItem,
+  PLAYBACK_RATES,
+  PlayerThemeId,
+  Playlist,
   RepeatMode,
   SLEEP_PRESETS,
   SleepPreset,
@@ -20,16 +26,18 @@ import {
 import {
   COLORS,
   FONTS,
+  getThemeConfig,
   MOTION,
-  paletteForSeed,
   RADIUS,
   SPACING,
 } from '../theme/tokens';
 import { formatBitrate, formatSeconds } from '../utils/format';
 import { isSafeArtworkUrl } from '../services/security';
+import { useSafeAreaInsets } from '../context/SafeInsets';
+import { ArtworkStage } from './ArtworkStage';
 import { GlassPressable } from './GlassPressable';
+import { PlayerBackdrop } from './PlayerBackdrop';
 import { ProgressBar } from './ProgressBar';
-import { StationArtwork } from './StationArtwork';
 
 interface NowPlayingModalProps {
   visible: boolean;
@@ -41,10 +49,18 @@ interface NowPlayingModalProps {
   durationSec: number;
   shuffleEnabled: boolean;
   repeatMode: RepeatMode;
+  playerTheme: PlayerThemeId;
+  artworkStyle: ArtworkStyle;
+  daylightMood: boolean;
   sleepMinutesLeft: number;
   sleepPreset: SleepPreset;
   queueLength: number;
   errorMessage: string | null;
+  volume?: number;
+  isMuted?: boolean;
+  playbackRate?: number;
+  liveNowPlaying?: string | null;
+  playlists?: Playlist[];
   reduceMotion?: boolean;
   onClose: () => void;
   onTogglePlay: () => void;
@@ -54,7 +70,12 @@ interface NowPlayingModalProps {
   onToggleFavorite: () => void;
   onToggleShuffle: () => void;
   onCycleRepeat: () => void;
+  onChangeArtworkStyle: (style: ArtworkStyle) => void;
   onSelectSleep: (preset: SleepPreset) => void;
+  onSetVolume?: (vol: number) => void;
+  onToggleMute?: () => void;
+  onSetPlaybackRate?: (rate: number) => void;
+  onAddToPlaylist?: (playlistId: string, item: AudioItem) => void;
   onOpenQueue: () => void;
   onRetry: () => void;
 }
@@ -75,10 +96,18 @@ export function NowPlayingModal({
   durationSec,
   shuffleEnabled,
   repeatMode,
+  playerTheme,
+  artworkStyle,
+  daylightMood,
   sleepMinutesLeft,
   sleepPreset,
   queueLength,
   errorMessage,
+  volume = 1,
+  isMuted = false,
+  playbackRate = 1,
+  liveNowPlaying,
+  playlists = [],
   reduceMotion = false,
   onClose,
   onTogglePlay,
@@ -88,12 +117,58 @@ export function NowPlayingModal({
   onToggleFavorite,
   onToggleShuffle,
   onCycleRepeat,
+  onChangeArtworkStyle,
   onSelectSleep,
+  onSetVolume,
+  onToggleMute,
+  onSetPlaybackRate,
+  onAddToPlaylist,
   onOpenQueue,
   onRetry,
 }: NowPlayingModalProps) {
+  const [plOpen, setPlOpen] = useState(false);
+  const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(SCREEN_H)).current;
   const opacity = useRef(new Animated.Value(0)).current;
+  const livePulse = useRef(new Animated.Value(0.45)).current;
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gs) => gs.dy > 14 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.4,
+        onPanResponderMove: (_, gs) => {
+          if (gs.dy > 0) translateY.setValue(gs.dy);
+        },
+        onPanResponderRelease: (_, gs) => {
+          if (gs.dy > 95 || gs.vy > 0.85) {
+            onClose();
+          } else {
+            Animated.spring(translateY, {
+              toValue: 0,
+              useNativeDriver: true,
+              bounciness: 4,
+            }).start();
+          }
+        },
+      }),
+    [onClose, translateY]
+  );
+
+  useEffect(() => {
+    if (!visible || !item?.isLiveRadio || !isPlaying || reduceMotion) {
+      livePulse.stopAnimation();
+      livePulse.setValue(isPlaying ? 0.78 : 0.35);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(livePulse, { toValue: 1, duration: 1100, useNativeDriver: true }),
+        Animated.timing(livePulse, { toValue: 0.38, duration: 1100, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isPlaying, item?.isLiveRadio, livePulse, reduceMotion, visible]);
 
   useEffect(() => {
     if (visible) {
@@ -118,12 +193,12 @@ export function NowPlayingModal({
 
   if (!visible || !item) return null;
 
-  const artSize = Math.min(312, Math.max(220, SCREEN_W - 64));
-  const [tintTop] = paletteForSeed(item.title || 'Rudra');
+  const artSize = Math.min(292, Math.max(216, SCREEN_W - 76));
+  const themeCfg = getThemeConfig(playerTheme);
   const safeArt = item.artworkUrl && isSafeArtworkUrl(item.artworkUrl) ? item.artworkUrl : null;
   const streamMeta = formatBitrate(item.codec, item.bitrateKbps);
   const footnote = item.isLiveRadio
-    ? streamMeta
+    ? null
     : [item.codec?.toUpperCase(), item.album].filter(Boolean).join(' · ');
 
   const nextSleep = () => {
@@ -133,11 +208,10 @@ export function NowPlayingModal({
 
   return (
     <Animated.View style={[styles.overlay, { opacity }]}>
-      {/* Soft atmospheric backdrop */}
-      <LinearGradient
-        colors={[tintTop, '#121216', '#0B0B0D']}
-        locations={[0, 0.56, 1]}
-        style={StyleSheet.absoluteFill}
+      <PlayerBackdrop
+        themeId={playerTheme}
+        daylightMood={daylightMood}
+        reduceMotion={reduceMotion}
       />
       {safeArt ? (
         <Image
@@ -148,19 +222,27 @@ export function NowPlayingModal({
         />
       ) : null}
       <LinearGradient
-        colors={[
-          'rgba(11, 11, 13, 0.28)',
-          'rgba(11, 11, 13, 0.58)',
-          'rgba(11, 11, 13, 0.90)',
-          '#0B0B0D',
-        ]}
-        locations={[0, 0.42, 0.72, 1]}
+        colors={
+          daylightMood
+            ? ['rgba(15, 28, 44, 0.22)', 'rgba(15, 28, 44, 0.56)', 'rgba(15, 28, 44, 0.88)']
+            : ['rgba(11, 11, 13, 0.26)', 'rgba(11, 11, 13, 0.56)', 'rgba(11, 11, 13, 0.88)']
+        }
+        locations={[0, 0.48, 1]}
         style={StyleSheet.absoluteFill}
       />
 
-      <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
-        {/* Top bar */}
-        <View style={styles.header}>
+      <Animated.View
+        style={[
+          styles.sheet,
+          {
+            paddingTop: insets.top + 8,
+            paddingBottom: Math.max(14, insets.bottom + 14),
+            transform: [{ translateY }],
+          },
+        ]}
+      >
+        {/* Top bar (also drag-down handle) */}
+        <View style={styles.header} {...panResponder.panHandlers}>
           <GlassPressable
             haptic
             scaleTo={0.9}
@@ -192,16 +274,48 @@ export function NowPlayingModal({
           contentContainerStyle={styles.scrollBody}
           showsVerticalScrollIndicator={false}
         >
-          {/* Clean full-bleed square artwork — zero wrapper border */}
+          {/* Switchable Cover / Spinning Vinyl / Retro Cassette stage */}
           <View style={styles.artStage}>
-            <StationArtwork
+            <ArtworkStage
+              styleMode={artworkStyle}
               uri={item.artworkUrl}
+              seed={item.id}
               title={item.title}
+              subtitle={item.subtitle}
+              codec={item.codec}
+              bitrateKbps={item.bitrateKbps}
               isLiveRadio={item.isLiveRadio}
+              isPlaying={isPlaying}
+              accent={themeCfg.accent}
               size={artSize}
-              borderRadius={18}
-              shadow
+              reduceMotion={reduceMotion}
             />
+            <View style={styles.styleSwitchRow}>
+              {(['cover', 'vinyl', 'cassette'] as const).map((mode) => {
+                const active = artworkStyle === mode;
+                return (
+                  <GlassPressable
+                    key={mode}
+                    haptic
+                    scaleTo={0.94}
+                    onPress={() => onChangeArtworkStyle(mode)}
+                    style={[
+                      styles.stylePill,
+                      active ? { backgroundColor: `${themeCfg.accent}2B`, borderColor: `${themeCfg.accent}88` } : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.stylePillText,
+                        active ? { color: themeCfg.accent } : null,
+                      ]}
+                    >
+                      {mode === 'cover' ? 'Cover' : mode === 'vinyl' ? 'Vinyl' : 'Cassette'}
+                    </Text>
+                  </GlassPressable>
+                );
+              })}
+            </View>
           </View>
 
           {/* Title, subtitle & heart */}
@@ -216,9 +330,14 @@ export function NowPlayingModal({
                     <View style={[styles.liveDot, !isPlaying ? { opacity: 0.35 } : null]} />
                   ) : null}
                   <Text numberOfLines={1} style={styles.subtitle}>
-                    {item.subtitle}
+                    {item.isLiveRadio && liveNowPlaying ? liveNowPlaying : item.subtitle}
                   </Text>
                 </View>
+                {item.isLiveRadio && liveNowPlaying ? (
+                  <Text numberOfLines={1} style={styles.icyStationHint}>
+                    {item.subtitle}
+                  </Text>
+                ) : null}
               </View>
 
               {item.isLiveRadio ? (
@@ -256,26 +375,42 @@ export function NowPlayingModal({
             ) : null}
           </View>
 
-          {/* Seek / Live hairline */}
+          {/* Seek / Pulsing Live hairline */}
           <View style={styles.progressWrap}>
-            <ProgressBar
-              positionSec={positionSec}
-              durationSec={durationSec}
-              isLiveRadio={item.isLiveRadio}
-              onSeek={onSeek}
-            />
+            {item.isLiveRadio ? (
+              <View style={styles.liveLineTrack}>
+                <Animated.View
+                  style={[
+                    styles.liveLineFill,
+                    {
+                      backgroundColor: isPlaying ? COLORS.liveCoral : 'rgba(255,255,255,0.28)',
+                      opacity: livePulse,
+                    },
+                  ]}
+                />
+              </View>
+            ) : (
+              <ProgressBar
+                positionSec={positionSec}
+                durationSec={durationSec}
+                isLiveRadio={false}
+                onSeek={onSeek}
+              />
+            )}
             <View style={styles.timeRow}>
               <Text style={styles.timeText}>
                 {item.isLiveRadio
                   ? isBuffering
                     ? 'Connecting…'
                     : isPlaying
-                      ? 'Live'
+                      ? '● Live stream'
                       : 'Paused'
                   : formatSeconds(positionSec)}
               </Text>
               {!item.isLiveRadio && durationSec > 0 ? (
                 <Text style={styles.timeText}>{formatSeconds(durationSec)}</Text>
+              ) : streamMeta ? (
+                <Text style={styles.timeText}>{streamMeta}</Text>
               ) : null}
             </View>
           </View>
@@ -342,20 +477,67 @@ export function NowPlayingModal({
             <GlassPressable
               haptic
               scaleTo={0.9}
-              onPress={onCycleRepeat}
-              style={styles.secondaryBtn}
+              onPress={item.isLiveRadio ? undefined : onCycleRepeat}
+              style={[styles.secondaryBtn, item.isLiveRadio ? { opacity: 0.28 } : null]}
               accessibilityRole="button"
-              accessibilityLabel={`Repeat mode: ${repeatMode}`}
+              accessibilityState={{ disabled: item.isLiveRadio }}
+              accessibilityLabel={item.isLiveRadio ? 'Repeat unavailable for live radio' : `Repeat mode: ${repeatMode}`}
             >
               <Ionicons
                 name="repeat"
                 size={21}
-                color={repeatMode !== 'off' ? COLORS.primary : COLORS.inkDim}
+                color={!item.isLiveRadio && repeatMode !== 'off' ? COLORS.primary : COLORS.inkDim}
               />
-              {repeatMode === 'one' ? (
+              {!item.isLiveRadio && repeatMode === 'one' ? (
                 <Text style={styles.repeatOne}>1</Text>
               ) : null}
             </GlassPressable>
+          </View>
+
+          {/* Compact Volume & Mute strip */}
+          <View style={styles.volumeRow}>
+            <GlassPressable haptic onPress={onToggleMute} style={styles.volIconBtn}>
+              <Ionicons
+                name={isMuted || volume <= 0.01 ? 'volume-mute' : volume < 0.5 ? 'volume-low' : 'volume-high'}
+                size={18}
+                color={isMuted ? COLORS.danger : COLORS.inkMuted}
+              />
+            </GlassPressable>
+            <View style={styles.volSteps}>
+              {[0.25, 0.5, 0.75, 1].map((lvl) => {
+                const active = !isMuted && volume >= lvl - 0.05;
+                return (
+                  <GlassPressable
+                    key={lvl}
+                    haptic
+                    scaleTo={0.94}
+                    onPress={() => onSetVolume?.(lvl)}
+                    containerStyle={{ flex: 1 }}
+                    style={styles.volStepTouch}
+                  >
+                    <View
+                      style={[
+                        styles.volBar,
+                        { backgroundColor: active ? themeCfg.accent : 'rgba(255,255,255,0.14)' },
+                      ]}
+                    />
+                  </GlassPressable>
+                );
+              })}
+            </View>
+            {!item.isLiveRadio && onSetPlaybackRate ? (
+              <GlassPressable
+                haptic
+                scaleTo={0.92}
+                onPress={() => {
+                  const idx = PLAYBACK_RATES.indexOf(playbackRate);
+                  onSetPlaybackRate(PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length]);
+                }}
+                style={styles.speedPill}
+              >
+                <Text style={styles.speedText}>{playbackRate}×</Text>
+              </GlassPressable>
+            ) : null}
           </View>
 
           {/* Bottom uncluttered action bar */}
@@ -376,6 +558,11 @@ export function NowPlayingModal({
               </Text>
             </GlassPressable>
 
+            <GlassPressable haptic onPress={() => setPlOpen(true)} style={styles.actionItem}>
+              <Ionicons name="add-circle-outline" size={19} color={COLORS.inkMuted} />
+              <Text style={styles.actionLabel}>List</Text>
+            </GlassPressable>
+
             <GlassPressable haptic onPress={onOpenQueue} style={styles.actionItem}>
               <Ionicons name="albums-outline" size={19} color={COLORS.inkMuted} />
               <Text style={styles.actionLabel}>
@@ -390,6 +577,36 @@ export function NowPlayingModal({
               </GlassPressable>
             ) : null}
           </View>
+
+          <Modal visible={plOpen} transparent animationType="fade" onRequestClose={() => setPlOpen(false)}>
+            <View style={styles.plScrim}>
+              <View style={styles.plCard}>
+                <Text style={styles.plTitle}>Add to Playlist</Text>
+                {playlists.length === 0 ? (
+                  <Text style={styles.plEmpty}>Create a playlist in Library → Lists first.</Text>
+                ) : (
+                  playlists.map((pl) => (
+                    <GlassPressable
+                      key={pl.id}
+                      haptic
+                      onPress={() => {
+                        onAddToPlaylist?.(pl.id, item);
+                        setPlOpen(false);
+                      }}
+                      style={styles.plRow}
+                    >
+                      <Ionicons name="albums-outline" size={18} color={COLORS.inkMuted} />
+                      <Text numberOfLines={1} style={styles.plName}>{pl.name}</Text>
+                      <Text style={styles.plCount}>{pl.items.length}</Text>
+                    </GlassPressable>
+                  ))
+                )}
+                <GlassPressable haptic onPress={() => setPlOpen(false)} style={styles.plCloseBtn}>
+                  <Text style={styles.plCloseText}>Close</Text>
+                </GlassPressable>
+              </View>
+            </View>
+          </Modal>
 
           {/* Quiet metadata footnote */}
           {footnote ? (
@@ -451,7 +668,36 @@ const styles = StyleSheet.create({
   artStage: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 20,
+    marginVertical: 14,
+  },
+  styleSwitchRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  stylePill: {
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
+  stylePillText: {
+    fontFamily: FONTS.body,
+    fontSize: 12,
+    color: COLORS.inkMuted,
+  },
+  liveLineTrack: {
+    height: 2,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  liveLineFill: {
+    height: 2,
+    width: '100%',
   },
   infoBlock: {
     marginTop: 4,
@@ -606,5 +852,104 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     marginTop: 8,
     marginBottom: 4,
+  },
+  icyStationHint: {
+    fontFamily: FONTS.body,
+    fontSize: 11.5,
+    color: COLORS.inkDim,
+    marginTop: 2,
+  },
+  volumeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 16,
+  },
+  volIconBtn: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  volSteps: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+  },
+  volStepTouch: {
+    paddingVertical: 10,
+  },
+  volBar: {
+    height: 4,
+    borderRadius: 4,
+  },
+  speedPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+  },
+  speedText: {
+    fontFamily: FONTS.mono,
+    fontSize: 11.5,
+    color: COLORS.ink,
+  },
+  plScrim: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.xl,
+  },
+  plCard: {
+    backgroundColor: '#17171C',
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    padding: SPACING.lg,
+    gap: 8,
+  },
+  plTitle: {
+    fontFamily: FONTS.heading,
+    fontSize: 17,
+    color: COLORS.ink,
+    marginBottom: 4,
+  },
+  plEmpty: {
+    fontFamily: FONTS.body,
+    fontSize: 13,
+    color: COLORS.inkMuted,
+    paddingVertical: 12,
+  },
+  plRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 11,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.hairline,
+  },
+  plName: {
+    flex: 1,
+    fontFamily: FONTS.body,
+    fontSize: 14.5,
+    color: COLORS.ink,
+  },
+  plCount: {
+    fontFamily: FONTS.body,
+    fontSize: 12,
+    color: COLORS.inkDim,
+  },
+  plCloseBtn: {
+    alignSelf: 'flex-end',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    marginTop: 4,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  plCloseText: {
+    fontFamily: FONTS.heading,
+    fontSize: 13,
+    color: COLORS.ink,
   },
 });

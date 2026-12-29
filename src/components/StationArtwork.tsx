@@ -8,11 +8,13 @@ import { getMonogram } from '../utils/format';
 
 interface StationArtworkProps {
   uri?: string;
+  seed?: string;
   title?: string;
   isLiveRadio: boolean;
   size: number;
   borderRadius?: number;
   shadow?: boolean;
+  cropBorder?: boolean;
 }
 
 /**
@@ -22,11 +24,13 @@ interface StationArtworkProps {
  */
 export function StationArtwork({
   uri,
+  seed,
   title = '',
   isLiveRadio,
   size,
   borderRadius = 10,
   shadow = false,
+  cropBorder = false,
 }: StationArtworkProps) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -37,7 +41,7 @@ export function StationArtwork({
   }, [uri]);
 
   const safeRemote = uri && isSafeArtworkUrl(uri) && !failed ? uri : null;
-  const [c1, c2] = paletteForSeed(title || (isLiveRadio ? 'Radio' : 'Music'));
+  const [c1, c2] = paletteForSeed(seed || title || (isLiveRadio ? 'Radio' : 'Music'));
   const monogram = getMonogram(title || (isLiveRadio ? 'Radio' : 'Music'));
   const fontSize = Math.round(size * 0.34);
 
@@ -97,6 +101,7 @@ export function StationArtwork({
               height: size,
               borderRadius,
               opacity: loaded ? 1 : 0,
+              transform: cropBorder ? [{ scale: 1.09 }] : undefined,
             },
           ]}
           resizeMode="cover"
