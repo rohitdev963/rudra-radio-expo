@@ -488,6 +488,7 @@ function RudraAppContent() {
         themeId={settings.playerTheme}
         daylightMood={settings.daylightMood}
         reduceMotion={reduceMotion}
+        animate={false}
       />
       <StatusBar style="light" />
 
@@ -536,6 +537,7 @@ function RudraAppContent() {
             currentId={audio.currentItem?.id}
             isPlaying={audio.isPlaying}
             bottomPadding={listBottomPadding}
+            accent={activeTheme.accent}
             reduceMotion={reduceMotion}
             onRequestPermission={() => void handleRequestPermission()}
             onRescan={() => void rescanMusic()}
@@ -556,6 +558,7 @@ function RudraAppContent() {
             currentId={audio.currentItem?.id}
             isPlaying={audio.isPlaying}
             bottomPadding={listBottomPadding}
+            accent={activeTheme.accent}
             reduceMotion={reduceMotion}
             onPlayItem={(item, list) => audio.playItem(item, list)}
             onToggleFavorite={handleToggleFavorite}
@@ -576,6 +579,7 @@ function RudraAppContent() {
             recentsCount={recents.length}
             importedCount={importedTracks.length}
             bottomPadding={listBottomPadding}
+            accent={activeTheme.accent}
             reduceMotion={reduceMotion}
             onSelectSleep={audio.setSleepTimer}
             onSelectTheme={(playerTheme) => updateSettings({ playerTheme })}
@@ -618,6 +622,7 @@ function RudraAppContent() {
         onSelect={setActiveTab}
         favoritesCount={favorites.length}
         accent={activeTheme.accent}
+        reduceMotion={reduceMotion}
       />
 
       <NowPlayingModal
@@ -676,6 +681,7 @@ function RudraAppContent() {
         visible={queueOpen}
         queue={audio.queue}
         currentId={audio.currentItem?.id}
+        accent={activeTheme.accent}
         reduceMotion={reduceMotion}
         onClose={() => setQueueOpen(false)}
         onSelectIndex={(idx) => {

@@ -1,6 +1,13 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  LayoutChangeEvent,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { TabId } from '../types/audio';
 import { COLORS, FONTS } from '../theme/tokens';
 import { GlassPressable } from './GlassPressable';
@@ -10,6 +17,7 @@ interface BottomTabBarProps {
   onSelect: (tab: TabId) => void;
   favoritesCount: number;
   accent?: string;
+  reduceMotion?: boolean;
 }
 
 const TABS: readonly {
@@ -24,19 +32,101 @@ const TABS: readonly {
   { id: 'settings', label: 'Settings', icon: 'options-outline', activeIcon: 'options' },
 ];
 
+const BAR_PAD = 6;
+
 /**
- * Minimal Apple Music-style bottom tab bar: flat dark charcoal surface,
- * 0.5px hairline border, active crisp white icon/label vs muted gray.
+ * Floating dark specular glass tab bar with a damped travelling pill lens
+ * (inspired by liquid-glass GlassTabBar — zero backdrop blur overhead on Android).
  */
 export function BottomTabBar({
   activeTab,
   onSelect,
   favoritesCount,
   accent = COLORS.primary,
+  reduceMotion = false,
 }: BottomTabBarProps) {
+  const [barWidth, setBarWidth] = useState(0);
+  const activeIndex = Math.max(0, TABS.findIndex((t) => t.id === activeTab));
+  const translateX = useRef(new Animated.Value(0)).current;
+  const hasMeasuredRef = useRef(false);
+
+  const slotW = barWidth > 0 ? (barWidth - BAR_PAD * 2) / TABS.length : 0;
+
+  useEffect(() => {
+    if (slotW <= 0) return;
+    const target = activeIndex * slotW;
+    if (!hasMeasuredRef.current || reduceMotion) {
+      hasMeasuredRef.current = true;
+      translateX.setValue(target);
+      return;
+    }
+    Animated.spring(translateX, {
+      toValue: target,
+      tension: 260,
+      friction: 26,
+      useNativeDriver: true,
+    }).start();
+  }, [activeIndex, slotW, reduceMotion, translateX]);
+
+  const handleLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0 && Math.abs(w - barWidth) > 0.5) {
+      setBarWidth(w);
+    }
+  };
+
+  const isDefaultWhite = accent.toLowerCase() === COLORS.primary.toLowerCase();
+
   return (
     <View style={styles.outer}>
-      <View style={styles.bar}>
+      <View onLayout={handleLayout} style={styles.bar}>
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(36, 36, 44, 0.94)', 'rgba(17, 17, 21, 0.97)']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        {/* Crisp specular top rim light */}
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.34)', 'rgba(255,255,255,0)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.topRim}
+        />
+
+        {slotW > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.lens,
+              {
+                width: slotW,
+                borderColor: isDefaultWhite ? 'rgba(255,255,255,0.18)' : `${accent}52`,
+                transform: [{ translateX }],
+              },
+            ]}
+          >
+            <LinearGradient
+              colors={
+                isDefaultWhite
+                  ? ['rgba(255,255,255,0.13)', 'rgba(255,255,255,0.04)']
+                  : [`${accent}26`, `${accent}0D`]
+              }
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.40)', 'rgba(255,255,255,0)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.lensTopRim}
+            />
+          </Animated.View>
+        ) : null}
+
         {TABS.map((tab) => {
           const active = tab.id === activeTab;
           return (
@@ -46,10 +136,7 @@ export function BottomTabBar({
               scaleTo={0.93}
               onPress={() => onSelect(tab.id)}
               containerStyle={styles.tabWrap}
-              style={[
-                styles.tabBtn,
-                active ? styles.tabBtnActive : null,
-              ]}
+              style={styles.tabBtn}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               accessibilityLabel={tab.label}
@@ -83,21 +170,48 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   bar: {
+    position: 'relative',
     flexDirection: 'row',
-    backgroundColor: 'rgba(20, 20, 24, 0.94)',
+    backgroundColor: 'rgba(20, 20, 24, 0.96)',
     borderRadius: 24,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: 'rgba(255, 255, 255, 0.16)',
     paddingVertical: 5,
-    paddingHorizontal: 6,
+    paddingHorizontal: BAR_PAD,
+    overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.45,
     shadowRadius: 18,
     elevation: 14,
   },
+  topRim: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1,
+    zIndex: 2,
+  },
+  lens: {
+    position: 'absolute',
+    top: 5,
+    bottom: 5,
+    left: BAR_PAD,
+    borderRadius: 19,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  lensTopRim: {
+    position: 'absolute',
+    top: 0,
+    left: 10,
+    right: 10,
+    height: 1,
+  },
   tabWrap: {
     flex: 1,
+    zIndex: 1,
   },
   tabBtn: {
     minHeight: 48,
@@ -105,9 +219,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
-  },
-  tabBtnActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   iconBox: {
     position: 'relative',
@@ -118,13 +229,9 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: FONTS.body,
-    fontSize: 10.5,
+    fontSize: 11.5,
     color: COLORS.inkDim,
     letterSpacing: 0.1,
-  },
-  labelActive: {
-    fontFamily: FONTS.heading,
-    color: COLORS.primary,
   },
   dotBadge: {
     position: 'absolute',

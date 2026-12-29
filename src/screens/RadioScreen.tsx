@@ -4,7 +4,9 @@ import {
   Alert,
   FlatList,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -108,6 +110,7 @@ export function RadioScreen({
       ? featured.artworkUrl
       : null;
   const [spotTint] = paletteForSeed(featured?.id ?? featured?.title ?? 'Rudra');
+  const activePresetLabel = RADIO_PRESETS.find((p) => p.id === presetsActiveId)?.label ?? 'Featured';
 
   const listHeader = (
     <View>
@@ -117,6 +120,7 @@ export function RadioScreen({
         <View style={styles.headerActions}>
           <GlassPressable
             haptic
+            hitSlop={4}
             scaleTo={0.92}
             onPress={onSurpriseMe}
             style={styles.headerIconBtn}
@@ -127,6 +131,7 @@ export function RadioScreen({
           </GlassPressable>
           <GlassPressable
             haptic
+            hitSlop={4}
             scaleTo={0.92}
             onPress={() => setAddOpen(true)}
             style={styles.headerIconBtn}
@@ -143,6 +148,7 @@ export function RadioScreen({
         <CurvySearchBar
           value={searchQuery}
           placeholder="Stations, genres, or cities"
+          accent={accent}
           onChangeText={onSearchChange}
           onSubmitEditing={onSearchSubmit}
           onClear={onClearSearch}
@@ -178,19 +184,13 @@ export function RadioScreen({
 
           <View style={styles.spotlightInner}>
             <View style={styles.spotlightTextCol}>
-              <View style={styles.kickerRow}>
-                <View style={styles.kickerDot} />
-                <Text style={styles.kickerText}>
-                  {RADIO_PRESETS.find((p) => p.id === presetsActiveId)?.label ?? 'Featured'}
-                </Text>
-              </View>
               <Text numberOfLines={2} style={styles.spotlightTitle}>
                 {featured.title}
               </Text>
               <Text numberOfLines={1} style={styles.spotlightSub}>
-                {featured.subtitle}
+                {`${activePresetLabel} · ${featured.subtitle}`}
               </Text>
-              <View style={styles.spotlightPlayPill}>
+              <View style={[styles.spotlightPlayPill, { backgroundColor: accent }]}>
                 <Ionicons
                   name={currentId === featured.id && isPlaying ? 'pause' : 'play'}
                   size={14}
@@ -220,7 +220,7 @@ export function RadioScreen({
       {/* Recently Played quick strip */}
       {!isSearching && recents.length > 0 ? (
         <View style={styles.recentWrap}>
-          <Text style={styles.recentLabel}>JUMP BACK IN</Text>
+          <Text style={styles.recentLabel}>Jump back in</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -233,6 +233,8 @@ export function RadioScreen({
                 scaleTo={0.95}
                 onPress={() => onPlayStation(item, recents)}
                 style={styles.recentCard}
+                accessibilityRole="button"
+                accessibilityLabel={`Play recent ${item.title}`}
               >
                 <StationArtwork
                   uri={item.artworkUrl}
@@ -264,6 +266,7 @@ export function RadioScreen({
             <GlassPressable
               key={preset.id}
               haptic
+              hitSlop={6}
               scaleTo={0.95}
               onPress={() => onSelectPreset(preset.id)}
               style={[
@@ -272,6 +275,7 @@ export function RadioScreen({
               ]}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
+              accessibilityLabel={`Filter by ${preset.label}`}
             >
               <Text style={[styles.presetLabel, active ? styles.presetLabelActive : null]}>
                 {preset.label}
@@ -324,6 +328,10 @@ export function RadioScreen({
         { paddingBottom: bottomPadding },
       ]}
       keyboardShouldPersistTaps="handled"
+      initialNumToRender={10}
+      maxToRenderPerBatch={10}
+      windowSize={5}
+      removeClippedSubviews
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -340,6 +348,7 @@ export function RadioScreen({
           isPlaying={item.id === currentId && isPlaying}
           isFavorite={favoriteIds.has(item.id)}
           showDivider={index < listStations.length - 1}
+          accent={accent}
           onPress={() => onPlayStation(item, stations)}
           onToggleFavorite={() => onToggleFavorite(item)}
           reduceMotion={reduceMotion}
@@ -348,7 +357,7 @@ export function RadioScreen({
       ListEmptyComponent={
         loading ? (
           <View style={styles.centerState}>
-            <ActivityIndicator size="large" color={COLORS.primary} />
+            <ActivityIndicator size="large" color={accent} />
             <Text style={styles.stateText}>Loading stations…</Text>
           </View>
         ) : !errorMessage ? (
@@ -368,7 +377,10 @@ export function RadioScreen({
     />
 
     <Modal visible={addOpen} transparent animationType="fade" onRequestClose={() => setAddOpen(false)}>
-      <View style={styles.modalScrim}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.modalScrim}
+      >
         <View style={styles.modalCard}>
           <Text style={styles.modalTitle}>Add Custom Stream</Text>
           <Text style={styles.modalHint}>
@@ -379,6 +391,7 @@ export function RadioScreen({
             onChangeText={setCustomName}
             placeholder="Station name"
             placeholderTextColor={COLORS.inkDim}
+            accessibilityLabel="Custom station name"
             style={styles.modalInput}
           />
           <TextInput
@@ -389,6 +402,7 @@ export function RadioScreen({
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
+            accessibilityLabel="Custom stream HTTPS URL"
             style={styles.modalInput}
           />
           <TextInput
@@ -396,18 +410,33 @@ export function RadioScreen({
             onChangeText={setCustomTag}
             placeholder="Genre or city (optional)"
             placeholderTextColor={COLORS.inkDim}
+            accessibilityLabel="Custom station genre or city"
             style={styles.modalInput}
           />
           <View style={styles.modalActions}>
-            <GlassPressable haptic onPress={() => setAddOpen(false)} style={styles.modalGhostBtn}>
+            <GlassPressable
+              haptic
+              hitSlop={4}
+              onPress={() => setAddOpen(false)}
+              style={styles.modalGhostBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel adding custom station"
+            >
               <Text style={styles.modalGhostText}>Cancel</Text>
             </GlassPressable>
-            <GlassPressable haptic onPress={submitCustomStation} style={[styles.modalPrimaryBtn, { backgroundColor: accent }]}>
+            <GlassPressable
+              haptic
+              hitSlop={4}
+              onPress={submitCustomStation}
+              style={[styles.modalPrimaryBtn, { backgroundColor: accent }]}
+              accessibilityRole="button"
+              accessibilityLabel="Save custom station"
+            >
               <Text style={styles.modalPrimaryText}>Save Station</Text>
             </GlassPressable>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
     </>
   );
@@ -431,9 +460,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   headerIconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -442,10 +471,10 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   recentLabel: {
-    fontFamily: FONTS.body,
-    fontSize: 11,
-    letterSpacing: 0.7,
-    color: COLORS.inkDim,
+    fontFamily: FONTS.heading,
+    fontSize: 13,
+    letterSpacing: 0.1,
+    color: COLORS.inkMuted,
     paddingHorizontal: SPACING.lg,
     marginBottom: 8,
   },
@@ -508,7 +537,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   modalGhostBtn: {
-    minHeight: 40,
+    minHeight: 42,
     paddingHorizontal: 16,
     borderRadius: RADIUS.pill,
     backgroundColor: 'rgba(255,255,255,0.08)',
@@ -520,7 +549,7 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
   modalPrimaryBtn: {
-    minHeight: 40,
+    minHeight: 42,
     paddingHorizontal: 18,
     borderRadius: RADIUS.pill,
     justifyContent: 'center',
@@ -574,24 +603,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  kickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 5,
-  },
-  kickerDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.liveCoral,
-  },
-  kickerText: {
-    fontFamily: FONTS.body,
-    fontSize: 12,
-    color: COLORS.inkMuted,
-    letterSpacing: 0.2,
-  },
   spotlightTitle: {
     fontFamily: FONTS.heading,
     fontSize: 20,
@@ -603,7 +614,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.body,
     fontSize: 13,
     color: COLORS.inkMuted,
-    marginTop: 2,
+    marginTop: 4,
     marginBottom: 12,
   },
   spotlightPlayPill: {
@@ -611,8 +622,8 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     alignItems: 'center',
     gap: 6,
-    minHeight: 36,
-    paddingHorizontal: 16,
+    minHeight: 40,
+    paddingHorizontal: 18,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.primary,
   },
@@ -627,8 +638,8 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.lg,
   },
   presetPill: {
-    minHeight: 36,
-    paddingHorizontal: 15,
+    minHeight: 40,
+    paddingHorizontal: 16,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.inputBg,
     alignItems: 'center',

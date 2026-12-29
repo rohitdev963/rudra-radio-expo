@@ -129,7 +129,8 @@ export function ArtworkStage({
             },
           ]}
         >
-          {/* Concentric groove rings */}
+          {/* Outer machined platter bezel & concentric groove rings */}
+          <View style={[styles.platterRim, { inset: 3, borderRadius: discSize }]} />
           <View style={[styles.groove, { inset: 14, borderRadius: discSize }]} />
           <View style={[styles.groove, { inset: 28, borderRadius: discSize }]} />
           <View style={[styles.groove, { inset: 42, borderRadius: discSize }]} />
@@ -197,11 +198,11 @@ export function ArtworkStage({
           end={{ x: 1, y: 1 }}
           style={[styles.cassetteBody, { width: casW, height: casH }]}
         >
-          {/* Corner screw rivets */}
-          <View style={[styles.screw, { top: 8, left: 8 }]} />
-          <View style={[styles.screw, { top: 8, right: 8 }]} />
-          <View style={[styles.screw, { bottom: 8, left: 8 }]} />
-          <View style={[styles.screw, { bottom: 8, right: 8 }]} />
+          {/* Corner screw rivets with dimensional slots */}
+          <View style={[styles.screw, { top: 8, left: 8 }]}><View style={styles.screwSlot} /></View>
+          <View style={[styles.screw, { top: 8, right: 8 }]}><View style={[styles.screwSlot, { transform: [{ rotate: '35deg' }] }]} /></View>
+          <View style={[styles.screw, { bottom: 8, left: 8 }]}><View style={[styles.screwSlot, { transform: [{ rotate: '-25deg' }] }]} /></View>
+          <View style={[styles.screw, { bottom: 8, right: 8 }]}><View style={[styles.screwSlot, { transform: [{ rotate: '70deg' }] }]} /></View>
 
           {/* Label strip */}
           <View style={[styles.cassetteLabel, { borderTopColor: accent }]}>
@@ -219,8 +220,10 @@ export function ArtworkStage({
             </Text>
           </View>
 
-          {/* Dual spinning tape reels window */}
+          {/* Dual spinning tape reels window with machined guide pins & acrylic sheen */}
           <View style={styles.reelWindow}>
+            <View pointerEvents="none" style={styles.windowSheen} />
+            <View style={styles.guidePin} />
             <Animated.View style={[styles.reel, { transform: [{ rotate }] }]}>
               <View style={styles.reelSpoke} />
               <View style={[styles.reelSpoke, { transform: [{ rotate: '60deg' }] }]} />
@@ -234,6 +237,7 @@ export function ArtworkStage({
               <View style={[styles.reelSpoke, { transform: [{ rotate: '120deg' }] }]} />
               <View style={styles.reelHub} />
             </Animated.View>
+            <View style={styles.guidePin} />
           </View>
 
           {/* Bottom trapezoid notch */}
@@ -298,6 +302,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.65,
     shadowRadius: 30,
     elevation: 20,
+  },
+  platterRim: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(255,255,255,0.12)',
   },
   groove: {
     position: 'absolute',
@@ -387,10 +397,20 @@ const styles = StyleSheet.create({
   },
   screw: {
     position: 'absolute',
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#363742',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  screwSlot: {
     width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#3A3B45',
+    height: 1.2,
+    backgroundColor: '#121318',
+    borderRadius: 1,
   },
   cassetteLabel: {
     backgroundColor: '#ECE9E0',
@@ -407,13 +427,14 @@ const styles = StyleSheet.create({
   },
   cassetteSide: {
     fontFamily: FONTS.mono,
-    fontSize: 9.5,
-    letterSpacing: 0.8,
+    fontSize: 10.5,
+    letterSpacing: 0.4,
   },
   cassetteMeta: {
     fontFamily: FONTS.mono,
-    fontSize: 9.5,
+    fontSize: 10.5,
     color: '#555562',
+    fontVariant: ['tabular-nums'],
   },
   cassetteTitle: {
     fontFamily: FONTS.heading,
@@ -422,7 +443,7 @@ const styles = StyleSheet.create({
   },
   cassetteSub: {
     fontFamily: FONTS.body,
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#575765',
   },
   reelWindow: {
@@ -430,11 +451,28 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#0E0F12',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'rgba(255,255,255,0.12)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-evenly',
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
+    overflow: 'hidden',
+  },
+  windowSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 14,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+  },
+  guidePin: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#8B8F9E',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#FFFFFF',
   },
   reel: {
     width: 36,

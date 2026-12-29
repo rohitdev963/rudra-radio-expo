@@ -18,6 +18,7 @@ interface StationRowProps {
   onToggleFavorite?: () => void;
   onRemove?: () => void;
   trailingLabel?: string;
+  accent?: string;
   reduceMotion?: boolean;
 }
 
@@ -35,6 +36,7 @@ export function StationRow({
   onToggleFavorite,
   onRemove,
   trailingLabel,
+  accent = COLORS.primary,
   reduceMotion = false,
 }: StationRowProps) {
   const durationText = !item.isLiveRadio
@@ -66,7 +68,7 @@ export function StationRow({
               <EqBars
                 active={isPlaying}
                 size="sm"
-                color={COLORS.primary}
+                color={item.isLiveRadio ? COLORS.liveCoral : accent}
                 reduceMotion={reduceMotion}
               />
             </View>
@@ -76,7 +78,7 @@ export function StationRow({
         <View style={styles.textCol}>
           <Text
             numberOfLines={1}
-            style={[styles.title, isCurrent ? styles.titleActive : null]}
+            style={[styles.title, isCurrent ? { color: accent } : null]}
           >
             {item.title}
           </Text>
@@ -205,11 +207,11 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   iconBtn: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 22,
+    borderRadius: 24,
   },
   divider: {
     height: StyleSheet.hairlineWidth,

@@ -73,6 +73,9 @@ export function ProgressBar({
     <View
       style={styles.touchArea}
       onLayout={handleLayout}
+      accessible={canSeek}
+      accessibilityRole={canSeek ? 'adjustable' : undefined}
+      accessibilityLabel={canSeek ? 'Seek playback position' : undefined}
       {...(canSeek ? panResponder.panHandlers : {})}
     >
       <View style={styles.track}>
@@ -102,7 +105,7 @@ export function ProgressBar({
 
 const styles = StyleSheet.create({
   touchArea: {
-    height: 32,
+    height: 48,
     justifyContent: 'center',
   },
   track: {

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Switch,
@@ -29,6 +31,7 @@ interface SettingsScreenProps {
   recentsCount: number;
   importedCount: number;
   bottomPadding: number;
+  accent?: string;
   reduceMotion?: boolean;
   onSelectSleep: (preset: SleepPreset) => void;
   onSelectTheme: (theme: PlayerThemeId) => void;
@@ -52,6 +55,7 @@ export function SettingsScreen({
   recentsCount,
   importedCount,
   bottomPadding,
+  accent = COLORS.primary,
   reduceMotion = false,
   onSelectSleep,
   onSelectTheme,
@@ -98,7 +102,7 @@ export function SettingsScreen({
       <Text style={styles.pageTitle}>Settings</Text>
 
       {/* Appearance & Live Theme */}
-      <Text style={styles.sectionLabel}>APPEARANCE &amp; THEME</Text>
+      <Text style={styles.sectionLabel}>Appearance &amp; theme</Text>
       <View style={styles.group}>
         <View style={styles.switchRow}>
           <View style={{ flex: 1, paddingRight: SPACING.md }}>
@@ -126,12 +130,16 @@ export function SettingsScreen({
               <GlassPressable
                 key={t.id}
                 haptic
+                hitSlop={4}
                 scaleTo={0.94}
                 onPress={() => onSelectTheme(t.id)}
                 style={[
                   styles.themeChip,
                   active ? { borderColor: t.accent, backgroundColor: `${t.accent}22` } : null,
                 ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`Select ${t.label} theme`}
               >
                 <View style={[styles.themeDot, { backgroundColor: t.accent }]} />
                 <Text style={[styles.themeChipText, active ? { color: t.accent } : null]}>
@@ -148,17 +156,22 @@ export function SettingsScreen({
         <View style={styles.pillRow}>
           {(['cover', 'vinyl', 'cassette'] as const).map((mode) => {
             const active = settings.artworkStyle === mode;
+            const modeLabel = mode === 'cover' ? 'Cover' : mode === 'vinyl' ? 'Vinyl' : 'Cassette';
             return (
               <GlassPressable
                 key={mode}
                 haptic
+                hitSlop={4}
                 scaleTo={0.94}
                 onPress={() => onSelectArtworkStyle(mode)}
                 containerStyle={{ flex: 1 }}
-                style={[styles.sleepPill, active ? styles.sleepPillActive : null]}
+                style={[styles.sleepPill, active ? { backgroundColor: accent } : null]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`Default artwork style ${modeLabel}`}
               >
                 <Text style={[styles.sleepPillText, active ? styles.sleepPillTextActive : null]}>
-                  {mode === 'cover' ? 'Cover' : mode === 'vinyl' ? 'Vinyl' : 'Cassette'}
+                  {modeLabel}
                 </Text>
               </GlassPressable>
             );
@@ -167,7 +180,7 @@ export function SettingsScreen({
       </View>
 
       {/* Sleep Timer */}
-      <Text style={styles.sectionLabel}>SLEEP TIMER</Text>
+      <Text style={styles.sectionLabel}>Sleep timer</Text>
       <View style={styles.group}>
         <View style={styles.groupHeaderRow}>
           <Text style={styles.rowTitle}>Auto-Pause</Text>
@@ -182,10 +195,14 @@ export function SettingsScreen({
               <GlassPressable
                 key={preset}
                 haptic
+                hitSlop={4}
                 scaleTo={0.94}
                 onPress={() => onSelectSleep(preset)}
                 containerStyle={{ flex: 1 }}
-                style={[styles.sleepPill, active ? styles.sleepPillActive : null]}
+                style={[styles.sleepPill, active ? { backgroundColor: accent } : null]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={preset === 0 ? 'Turn sleep timer off' : `Set sleep timer to ${preset} minutes`}
               >
                 <Text style={[styles.sleepPillText, active ? styles.sleepPillTextActive : null]}>
                   {preset === 0 ? 'Off' : `${preset}m`}
@@ -197,7 +214,7 @@ export function SettingsScreen({
       </View>
 
       {/* Playback */}
-      <Text style={styles.sectionLabel}>PLAYBACK</Text>
+      <Text style={styles.sectionLabel}>Playback</Text>
       <View style={styles.group}>
         <View style={styles.switchRow}>
           <View style={{ flex: 1, paddingRight: SPACING.md }}>
@@ -209,8 +226,8 @@ export function SettingsScreen({
           <Switch
             value={settings.autoReconnect}
             onValueChange={onToggleAutoReconnect}
-            trackColor={{ false: '#2C2C32', true: 'rgba(245, 245, 247, 0.35)' }}
-            thumbColor={settings.autoReconnect ? COLORS.primary : COLORS.inkMuted}
+            trackColor={{ false: '#2C2C32', true: `${accent}66` }}
+            thumbColor={settings.autoReconnect ? accent : COLORS.inkMuted}
           />
         </View>
 
@@ -226,8 +243,8 @@ export function SettingsScreen({
           <Switch
             value={settings.hideShortClips}
             onValueChange={onToggleHideShort}
-            trackColor={{ false: '#2C2C32', true: 'rgba(245, 245, 247, 0.35)' }}
-            thumbColor={settings.hideShortClips ? COLORS.primary : COLORS.inkMuted}
+            trackColor={{ false: '#2C2C32', true: `${accent}66` }}
+            thumbColor={settings.hideShortClips ? accent : COLORS.inkMuted}
           />
         </View>
 
@@ -245,51 +262,90 @@ export function SettingsScreen({
       </View>
 
       {/* Storage */}
-      <Text style={styles.sectionLabel}>LIBRARY &amp; STORAGE</Text>
+      <Text style={styles.sectionLabel}>Library &amp; storage</Text>
       <View style={styles.group}>
-        <GlassPressable haptic onPress={onRescanMusic} style={styles.actionRow}>
+        <GlassPressable
+          haptic
+          onPress={onRescanMusic}
+          style={styles.actionRow}
+          accessibilityRole="button"
+          accessibilityLabel="Rescan device music"
+        >
           <Text style={styles.actionText}>Rescan Device Music</Text>
           <Text style={styles.valueMuted}>{importedCount} imported</Text>
         </GlassPressable>
 
         <View style={styles.divider} />
 
-        <GlassPressable haptic onPress={onClearCache} style={styles.actionRow}>
+        <GlassPressable
+          haptic
+          onPress={onClearCache}
+          style={styles.actionRow}
+          accessibilityRole="button"
+          accessibilityLabel="Clear station cache"
+        >
           <Text style={styles.actionText}>Clear Station Cache</Text>
           <Ionicons name="chevron-forward" size={17} color={COLORS.inkDim} />
         </GlassPressable>
 
         <View style={styles.divider} />
 
-        <GlassPressable haptic onPress={confirmClearRecents} style={styles.actionRow}>
+        <GlassPressable
+          haptic
+          onPress={confirmClearRecents}
+          style={styles.actionRow}
+          accessibilityRole="button"
+          accessibilityLabel="Clear listening history"
+        >
           <Text style={styles.actionText}>Clear Listening History</Text>
           <Text style={styles.valueMuted}>{recentsCount}</Text>
         </GlassPressable>
 
         <View style={styles.divider} />
 
-        <GlassPressable haptic onPress={confirmClearFavorites} style={styles.actionRow}>
+        <GlassPressable
+          haptic
+          onPress={confirmClearFavorites}
+          style={styles.actionRow}
+          accessibilityRole="button"
+          accessibilityLabel="Clear saved stations"
+        >
           <Text style={[styles.actionText, { color: COLORS.danger }]}>Clear Saved Stations</Text>
           <Text style={styles.valueMuted}>{favoritesCount}</Text>
         </GlassPressable>
 
         <View style={styles.divider} />
 
-        <GlassPressable haptic onPress={onExportBackup} style={styles.actionRow}>
+        <GlassPressable
+          haptic
+          onPress={onExportBackup}
+          style={styles.actionRow}
+          accessibilityRole="button"
+          accessibilityLabel="Export library backup as JSON"
+        >
           <Text style={styles.actionText}>Export Library Backup (JSON)</Text>
           <Ionicons name="share-outline" size={17} color={COLORS.inkDim} />
         </GlassPressable>
 
         <View style={styles.divider} />
 
-        <GlassPressable haptic onPress={() => setRestoreOpen(true)} style={styles.actionRow}>
+        <GlassPressable
+          haptic
+          onPress={() => setRestoreOpen(true)}
+          style={styles.actionRow}
+          accessibilityRole="button"
+          accessibilityLabel="Restore library backup from JSON"
+        >
           <Text style={styles.actionText}>Restore Backup (Paste JSON)</Text>
           <Ionicons name="download-outline" size={17} color={COLORS.inkDim} />
         </GlassPressable>
       </View>
 
       <Modal visible={restoreOpen} transparent animationType="fade" onRequestClose={() => setRestoreOpen(false)}>
-        <View style={styles.modalScrim}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalScrim}
+        >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Restore Backup JSON</Text>
             <TextInput
@@ -297,28 +353,43 @@ export function SettingsScreen({
               onChangeText={setRestoreText}
               placeholder='Paste exported JSON here...'
               placeholderTextColor={COLORS.inkDim}
+              accessibilityLabel="Backup JSON input"
               multiline
               style={styles.modalArea}
               textAlignVertical="top"
             />
             <View style={styles.modalActions}>
-              <GlassPressable haptic onPress={() => setRestoreOpen(false)} style={styles.modalGhost}>
+              <GlassPressable
+                haptic
+                hitSlop={4}
+                onPress={() => setRestoreOpen(false)}
+                style={styles.modalGhost}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel restoring backup"
+              >
                 <Text style={styles.modalGhostText}>Cancel</Text>
               </GlassPressable>
-              <GlassPressable haptic onPress={handleApplyRestore} style={styles.modalPrimary}>
+              <GlassPressable
+                haptic
+                hitSlop={4}
+                onPress={handleApplyRestore}
+                style={[styles.modalPrimary, { backgroundColor: accent }]}
+                accessibilityRole="button"
+                accessibilityLabel="Restore backup now"
+              >
                 <Text style={styles.modalPrimaryText}>Restore</Text>
               </GlassPressable>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* About */}
-      <Text style={styles.sectionLabel}>ABOUT</Text>
+      <Text style={styles.sectionLabel}>About</Text>
       <View style={styles.group}>
         <View style={styles.actionRow}>
           <Text style={styles.actionText}>Rudra Radio &amp; Music</Text>
-          <Text style={styles.valueMuted}>1.2.0</Text>
+          <Text style={styles.valueMuted}>1.2.1</Text>
         </View>
         <View style={styles.divider} />
         <Text style={styles.creditLine}>
@@ -343,10 +414,10 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
   },
   sectionLabel: {
-    fontFamily: FONTS.body,
-    fontSize: 11.5,
-    letterSpacing: 0.7,
-    color: COLORS.inkDim,
+    fontFamily: FONTS.heading,
+    fontSize: 12.5,
+    letterSpacing: 0.15,
+    color: COLORS.inkMuted,
     marginBottom: 8,
     marginLeft: 6,
   },
@@ -412,7 +483,7 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
   sleepPill: {
-    minHeight: 38,
+    minHeight: 40,
     borderRadius: RADIUS.sm,
     backgroundColor: '#222228',
     alignItems: 'center',
@@ -451,7 +522,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 40,
+    minHeight: 46,
   },
   actionText: {
     fontFamily: FONTS.body,
@@ -493,7 +564,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.14)',
     color: COLORS.ink,
     fontFamily: FONTS.mono,
-    fontSize: 11.5,
+    fontSize: 12,
     padding: 10,
   },
   modalActions: {
@@ -502,8 +573,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   modalGhost: {
-    minHeight: 38,
-    paddingHorizontal: 14,
+    minHeight: 42,
+    paddingHorizontal: 16,
     borderRadius: RADIUS.pill,
     backgroundColor: 'rgba(255,255,255,0.08)',
     justifyContent: 'center',
@@ -514,8 +585,8 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
   modalPrimary: {
-    minHeight: 38,
-    paddingHorizontal: 16,
+    minHeight: 42,
+    paddingHorizontal: 18,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.primary,
     justifyContent: 'center',

@@ -1,16 +1,22 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { Animated, Dimensions, Easing, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  AppState,
+  Easing,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PlayerThemeId } from '../types/audio';
-import { getThemeConfig } from '../theme/tokens';
+import { getThemeConfig, mixPerceptualRgba } from '../theme/tokens';
 
 interface PlayerBackdropProps {
   themeId: PlayerThemeId;
   daylightMood: boolean;
   reduceMotion?: boolean;
+  animate?: boolean;
 }
-
-const { width: W, height: H } = Dimensions.get('window');
 
 const STAR_SEEDS = [
   { x: 0.12, y: 0.08, s: 2, d: 2100 },
@@ -35,7 +41,10 @@ export function PlayerBackdrop({
   themeId,
   daylightMood,
   reduceMotion = false,
+  animate = true,
 }: PlayerBackdropProps) {
+  const { width: winW, height: winH } = useWindowDimensions();
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const theme = getThemeConfig(themeId);
   const bg = daylightMood ? theme.dayBg : theme.nightBg;
   const driftA = useRef(new Animated.Value(0)).current;
@@ -43,7 +52,17 @@ export function PlayerBackdrop({
   const twinkle = useRef(new Animated.Value(0.35)).current;
 
   useEffect(() => {
-    if (reduceMotion || themeId === 'charcoal') {
+    const sub = AppState.addEventListener('change', (state) => {
+      setAppActive(state === 'active');
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!animate || !appActive || reduceMotion || themeId === 'charcoal') {
+      driftA.stopAnimation();
+      driftB.stopAnimation();
+      twinkle.stopAnimation();
       driftA.setValue(0.35);
       driftB.setValue(0.65);
       twinkle.setValue(0.6);
@@ -105,7 +124,7 @@ export function PlayerBackdrop({
       loopB.stop();
       loopTwinkle.stop();
     };
-  }, [driftA, driftB, reduceMotion, themeId, twinkle]);
+  }, [animate, appActive, driftA, driftB, reduceMotion, themeId, twinkle]);
 
   const breatheA = driftA.interpolate({ inputRange: [0, 1], outputRange: [0.65, 1] });
   const breatheB = driftB.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0.95] });
@@ -113,32 +132,38 @@ export function PlayerBackdrop({
   const shiftB = driftB.interpolate({ inputRange: [0, 1], outputRange: [16, -14] });
 
   const gridLines = useMemo(() => [0, 1, 2, 3, 4, 5, 6], []);
+  const washMidA = useMemo(() => mixPerceptualRgba(theme.glowA, theme.glowB, 0.35), [theme.glowA, theme.glowB]);
+  const washMidB = useMemo(() => mixPerceptualRgba(theme.glowB, theme.glowA, 0.30), [theme.glowA, theme.glowB]);
+  const skyMid = useMemo(() => mixPerceptualRgba(bg, daylightMood ? '#14253B' : '#09090D', 0.55), [bg, daylightMood]);
+  const washHTop = Math.max(360, winH * 0.56);
+  const washHBot = Math.max(340, winH * 0.52);
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <LinearGradient
-        colors={daylightMood ? [bg, '#172A40', '#0F1C2C'] : [bg, '#0B0B0F', '#070709']}
+        colors={daylightMood ? [bg, skyMid, '#0F1C2C'] : [bg, skyMid, '#070709']}
         locations={[0, 0.55, 1]}
         style={StyleSheet.absoluteFill}
       />
 
-      {/* Smooth feathered gradient washes (zero sharp circle edges in RN) */}
+      {/* Smooth feathered linear-light blended ambient washes */}
       {themeId !== 'charcoal' ? (
         <>
           <Animated.View
             style={[
               styles.washTop,
               {
+                height: washHTop,
                 opacity: breatheA,
                 transform: [{ translateY: shiftA }],
               },
             ]}
           >
             <LinearGradient
-              colors={[theme.glowA, 'rgba(0, 0, 0, 0)']}
+              colors={[theme.glowA, mixPerceptualRgba(washMidA, 'rgba(0,0,0,0)', 0.58), 'rgba(0, 0, 0, 0)']}
               start={{ x: 0.92, y: 0.02 }}
               end={{ x: 0.12, y: 0.78 }}
-              locations={[0, 0.85]}
+              locations={[0, 0.45, 0.88]}
               style={StyleSheet.absoluteFill}
             />
           </Animated.View>
@@ -146,16 +171,17 @@ export function PlayerBackdrop({
             style={[
               styles.washBottom,
               {
+                height: washHBot,
                 opacity: breatheB,
                 transform: [{ translateY: shiftB }],
               },
             ]}
           >
             <LinearGradient
-              colors={[theme.glowB, 'rgba(0, 0, 0, 0)']}
+              colors={[theme.glowB, mixPerceptualRgba(washMidB, 'rgba(0,0,0,0)', 0.60), 'rgba(0, 0, 0, 0)']}
               start={{ x: 0.08, y: 0.98 }}
               end={{ x: 0.88, y: 0.22 }}
-              locations={[0, 0.85]}
+              locations={[0, 0.45, 0.88]}
               style={StyleSheet.absoluteFill}
             />
           </Animated.View>
@@ -171,8 +197,8 @@ export function PlayerBackdrop({
               style={[
                 styles.star,
                 {
-                  left: star.x * W,
-                  top: star.y * H,
+                  left: star.x * winW,
+                  top: star.y * winH,
                   width: star.s,
                   height: star.s,
                   borderRadius: star.s,
@@ -213,14 +239,12 @@ const styles = StyleSheet.create({
     top: -40,
     left: 0,
     right: 0,
-    height: Math.max(360, H * 0.56),
   },
   washBottom: {
     position: 'absolute',
     bottom: -40,
     left: 0,
     right: 0,
-    height: Math.max(340, H * 0.52),
   },
   star: {
     position: 'absolute',

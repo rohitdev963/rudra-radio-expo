@@ -93,7 +93,49 @@ export const PLAYER_THEMES = [
 ] as const;
 
 export function getThemeConfig(id?: string) {
-  return PLAYER_THEMES.find((t) => t.id === id) ?? PLAYER_THEMES[1];
+  return PLAYER_THEMES.find((t) => t.id === id) ?? PLAYER_THEMES[0];
+}
+
+function parseColorRgba(input: string): [number, number, number, number] {
+  const s = input.trim();
+  if (s.startsWith('#')) {
+    const h = s.slice(1);
+    const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+    const r = parseInt(full.slice(0, 2), 16) || 0;
+    const g = parseInt(full.slice(2, 4), 16) || 0;
+    const b = parseInt(full.slice(4, 6), 16) || 0;
+    return [r, g, b, 1];
+  }
+  const m = s.match(/rgba?\(([^)]+)\)/i);
+  if (!m) return [245, 245, 247, 1];
+  const parts = m[1].split(',').map((p) => parseFloat(p.trim()));
+  return [parts[0] || 0, parts[1] || 0, parts[2] || 0, parts[3] ?? 1];
+}
+
+function srgbToLinear(c: number): number {
+  const v = c / 255;
+  return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+}
+
+function linearToSrgb(v: number): number {
+  const c = Math.max(0, Math.min(1, v));
+  const out = c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+  return Math.round(out * 255);
+}
+
+/**
+ * Lightweight linear-light color blend (inspired by spectral.js perceptual mixing)
+ * so ambient gradient midpoints stay luminous instead of turning muddy gray.
+ */
+export function mixPerceptualRgba(colorA: string, colorB: string, t: number): string {
+  const k = Math.max(0, Math.min(1, t));
+  const [r1, g1, b1, a1] = parseColorRgba(colorA);
+  const [r2, g2, b2, a2] = parseColorRgba(colorB);
+  const r = linearToSrgb(srgbToLinear(r1) * (1 - k) + srgbToLinear(r2) * k);
+  const g = linearToSrgb(srgbToLinear(g1) * (1 - k) + srgbToLinear(g2) * k);
+  const b = linearToSrgb(srgbToLinear(b1) * (1 - k) + srgbToLinear(b2) * k);
+  const a = Math.max(0, Math.min(1, a1 * (1 - k) + a2 * k));
+  return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
 }
 
 export const MONOGRAM_PALETTES: readonly [string, string][] = [

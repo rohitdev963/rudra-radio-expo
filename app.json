@@ -2,15 +2,15 @@
   "expo": {
     "name": "Rudra Radio & Music",
     "slug": "rudra-radio-expo",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#140B29",
+    "backgroundColor": "#0B0B0D",
     "splash": {
       "image": "./assets/images/adaptive-icon-foreground.png",
       "resizeMode": "contain",
-      "backgroundColor": "#140B29"
+      "backgroundColor": "#0B0B0D"
     },
     "ios": {
       "supportsTablet": true,
@@ -18,12 +18,12 @@
     },
     "android": {
       "package": "com.rudra.radio.expo",
-      "versionCode": 5,
+      "versionCode": 6,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon-foreground.png",
         "backgroundImage": "./assets/images/adaptive-icon-background.png",
-        "backgroundColor": "#271042"
+        "backgroundColor": "#0E0E11"
       },
       "permissions": [
         "android.permission.INTERNET",

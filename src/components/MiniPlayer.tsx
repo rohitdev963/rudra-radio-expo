@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { AudioItem } from '../types/audio';
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
 import { EqBars } from './EqBars';
@@ -61,6 +62,20 @@ export function MiniPlayer({
   return (
     <View style={styles.outer} {...panResponder.panHandlers}>
       <View style={styles.card}>
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(38, 38, 46, 0.94)', 'rgba(20, 20, 24, 0.97)']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.32)', 'rgba(255,255,255,0)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.topRim}
+        />
         <View style={styles.inner}>
           <GlassPressable
             scaleTo={0.99}
@@ -147,7 +162,7 @@ export function MiniPlayer({
                   ? isPlaying
                     ? COLORS.liveCoral
                     : 'rgba(255, 255, 255, 0.25)'
-                  : COLORS.primary,
+                  : accent,
               },
             ]}
           />
@@ -165,16 +180,25 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   card: {
+    position: 'relative',
     borderRadius: RADIUS.lg - 2,
     backgroundColor: COLORS.miniPlayerBg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.11)',
+    borderColor: 'rgba(255, 255, 255, 0.15)',
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.45,
     shadowRadius: 16,
     elevation: 10,
+  },
+  topRim: {
+    position: 'absolute',
+    top: 0,
+    left: 16,
+    right: 16,
+    height: 1,
+    zIndex: 2,
   },
   inner: {
     flexDirection: 'row',

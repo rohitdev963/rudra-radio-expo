@@ -1,11 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import {
   Animated,
-  Dimensions,
   FlatList,
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,14 +18,13 @@ interface QueueDrawerModalProps {
   visible: boolean;
   queue: AudioItem[];
   currentId?: string;
+  accent?: string;
   reduceMotion?: boolean;
   onClose: () => void;
   onSelectIndex: (index: number) => void;
   onRemoveIndex: (index: number) => void;
   onClearQueue: () => void;
 }
-
-const { height: SCREEN_H } = Dimensions.get('window');
 
 /**
  * In-window slide-up queue sheet (respects MainActivity WindowInsets cleanly).
@@ -34,13 +33,15 @@ export function QueueDrawerModal({
   visible,
   queue,
   currentId,
+  accent = COLORS.primary,
   reduceMotion = false,
   onClose,
   onSelectIndex,
   onRemoveIndex,
   onClearQueue,
 }: QueueDrawerModalProps) {
-  const translateY = useRef(new Animated.Value(SCREEN_H * 0.65)).current;
+  const { height: winH } = useWindowDimensions();
+  const translateY = useRef(new Animated.Value(winH * 0.65)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -68,8 +69,8 @@ export function QueueDrawerModal({
 
   return (
     <Animated.View style={[styles.scrim, { opacity }]}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-      <Animated.View style={[styles.drawer, { transform: [{ translateY }] }]}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Dismiss queue" />
+      <Animated.View style={[styles.drawer, { maxHeight: winH * 0.72, transform: [{ translateY }] }]}>
         <View style={styles.handle} />
         <View style={styles.header}>
           <View>
@@ -112,6 +113,10 @@ export function QueueDrawerModal({
             data={queue}
             keyExtractor={(item, idx) => `${item.id}:${idx}`}
             contentContainerStyle={styles.listContent}
+            initialNumToRender={12}
+            maxToRenderPerBatch={12}
+            windowSize={5}
+            removeClippedSubviews
             renderItem={({ item, index }) => {
               const isCurrent = item.id === currentId;
               return (
@@ -123,6 +128,8 @@ export function QueueDrawerModal({
                       onPress={() => onSelectIndex(index)}
                       containerStyle={styles.rowTapFlex}
                       style={styles.rowTap}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Play ${item.title}${isCurrent ? ', currently playing' : ''}`}
                     >
                       <Text style={styles.indexText}>{index + 1}</Text>
                       <StationArtwork
@@ -135,7 +142,7 @@ export function QueueDrawerModal({
                       <View style={styles.textCol}>
                         <Text
                           numberOfLines={1}
-                          style={[styles.itemTitle, isCurrent ? styles.itemTitleActive : null]}
+                          style={[styles.itemTitle, isCurrent ? { color: accent } : null]}
                         >
                           {item.title}
                         </Text>
@@ -177,7 +184,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   drawer: {
-    maxHeight: SCREEN_H * 0.72,
     minHeight: 280,
     backgroundColor: COLORS.sheetSurface,
     borderTopLeftRadius: RADIUS.xl,
@@ -221,8 +227,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   clearBtn: {
-    minHeight: 36,
-    paddingHorizontal: 14,
+    minHeight: 42,
+    paddingHorizontal: 15,
     borderRadius: RADIUS.pill,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
@@ -234,9 +240,9 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
   },
   closeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -289,8 +295,8 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   removeBtn: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -25,6 +25,7 @@ interface MusicScreenProps {
   currentId?: string;
   isPlaying: boolean;
   bottomPadding: number;
+  accent?: string;
   reduceMotion?: boolean;
   onRequestPermission: () => void;
   onRescan: () => void;
@@ -44,6 +45,7 @@ export function MusicScreen({
   currentId,
   isPlaying,
   bottomPadding,
+  accent = COLORS.primary,
   reduceMotion = false,
   onRequestPermission,
   onRescan,
@@ -94,9 +96,10 @@ export function MusicScreen({
         </View>
         <GlassPressable
           haptic
+          hitSlop={4}
           scaleTo={0.94}
           onPress={onPickFiles}
-          style={styles.addBtn}
+          style={[styles.addBtn, { backgroundColor: accent }]}
           accessibilityRole="button"
           accessibilityLabel="Add audio files"
         >
@@ -108,7 +111,7 @@ export function MusicScreen({
       {!hasPermission ? (
         <View style={styles.permCard}>
           <View style={styles.permIcon}>
-            <Ionicons name="musical-notes-outline" size={24} color={COLORS.primary} />
+            <Ionicons name="musical-notes-outline" size={24} color={accent} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.permTitle}>Scan device library</Text>
@@ -116,10 +119,24 @@ export function MusicScreen({
               Allow audio access to list MP3, FLAC, M4A, and OGG files on your phone.
             </Text>
             <View style={styles.permActions}>
-              <GlassPressable haptic onPress={onRequestPermission} style={styles.permBtn}>
+              <GlassPressable
+                haptic
+                hitSlop={4}
+                onPress={onRequestPermission}
+                style={[styles.permBtn, { backgroundColor: accent }]}
+                accessibilityRole="button"
+                accessibilityLabel="Allow device audio access"
+              >
                 <Text style={styles.permBtnText}>Allow Access</Text>
               </GlassPressable>
-              <GlassPressable haptic onPress={onPickFiles} style={styles.permGhostBtn}>
+              <GlassPressable
+                haptic
+                hitSlop={4}
+                onPress={onPickFiles}
+                style={styles.permGhostBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Pick local audio files"
+              >
                 <Text style={styles.permGhostText}>Pick Files</Text>
               </GlassPressable>
             </View>
@@ -133,6 +150,7 @@ export function MusicScreen({
             <CurvySearchBar
               value={filter}
               placeholder="Filter songs, artists, albums"
+              accent={accent}
               onChangeText={setFilter}
               onClear={() => setFilter('')}
               reduceMotion={reduceMotion}
@@ -146,9 +164,13 @@ export function MusicScreen({
                 <GlassPressable
                   key={key}
                   haptic
+                  hitSlop={4}
                   scaleTo={0.95}
                   onPress={() => setSortMode(key)}
-                  style={[styles.filterChip, active ? styles.filterChipActive : null]}
+                  style={[styles.filterChip, active ? { backgroundColor: accent } : null]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Sort tracks by ${label}`}
                 >
                   <Text style={[styles.filterChipText, active ? styles.filterChipTextActive : null]}>
                     {label}
@@ -158,9 +180,13 @@ export function MusicScreen({
             })}
             <GlassPressable
               haptic
+              hitSlop={4}
               scaleTo={0.95}
               onPress={onToggleHideShort}
-              style={[styles.filterChip, hideShortClips ? styles.filterChipActive : null]}
+              style={[styles.filterChip, hideShortClips ? { backgroundColor: accent } : null]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: hideShortClips }}
+              accessibilityLabel="Hide audio clips shorter than 30 seconds"
             >
               <Text style={[styles.filterChipText, hideShortClips ? styles.filterChipTextActive : null]}>
                 {hiddenShortCount > 0 ? `Hide <30s (${hiddenShortCount})` : 'Hide <30s'}
@@ -173,7 +199,9 @@ export function MusicScreen({
               haptic
               onPress={() => onPlayTrack(filtered[0] ?? tracks[0], filtered.length ? filtered : tracks)}
               containerStyle={{ flex: 1 }}
-              style={styles.playAllBtn}
+              style={[styles.playAllBtn, { backgroundColor: accent }]}
+              accessibilityRole="button"
+              accessibilityLabel="Play local music tracks"
             >
               <Ionicons name="play" size={16} color={COLORS.obsidian} />
               <Text style={styles.playAllText}>Play</Text>
@@ -183,9 +211,11 @@ export function MusicScreen({
               onPress={() => onPlayAllShuffle(filtered.length ? filtered : tracks)}
               containerStyle={{ flex: 1 }}
               style={styles.shuffleBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Shuffle all local music tracks"
             >
-              <Ionicons name="shuffle" size={16} color={COLORS.primary} />
-              <Text style={styles.shuffleText}>Shuffle</Text>
+              <Ionicons name="shuffle" size={16} color={accent} />
+              <Text style={[styles.shuffleText, { color: accent }]}>Shuffle</Text>
             </GlassPressable>
           </View>
         </View>
@@ -200,12 +230,16 @@ export function MusicScreen({
       ListHeaderComponent={listHeader}
       contentContainerStyle={[styles.listContent, { paddingBottom: bottomPadding }]}
       keyboardShouldPersistTaps="handled"
+      initialNumToRender={12}
+      maxToRenderPerBatch={12}
+      windowSize={5}
+      removeClippedSubviews
       refreshControl={
         <RefreshControl
           refreshing={scanning}
           onRefresh={onRescan}
-          tintColor={COLORS.primary}
-          colors={[COLORS.primary]}
+          tintColor={accent}
+          colors={[accent]}
           progressBackgroundColor={COLORS.obsidianElevated}
         />
       }
@@ -216,6 +250,7 @@ export function MusicScreen({
           isPlaying={item.id === currentId && isPlaying}
           showDivider={index < filtered.length - 1}
           trailingLabel={!item.durationMs && item.codec ? item.codec : undefined}
+          accent={accent}
           onPress={() => onPlayTrack(item, filtered)}
           onRemove={item.source === 'picker' ? () => onRemoveImported(item.id) : undefined}
           reduceMotion={reduceMotion}
@@ -224,7 +259,7 @@ export function MusicScreen({
       ListEmptyComponent={
         scanning ? (
           <View style={styles.centerState}>
-            <ActivityIndicator size="large" color={COLORS.primary} />
+            <ActivityIndicator size="large" color={accent} />
             <Text style={styles.stateText}>Scanning audio files…</Text>
           </View>
         ) : (
@@ -277,8 +312,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    minHeight: 38,
-    paddingHorizontal: 15,
+    minHeight: 42,
+    paddingHorizontal: 16,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.primary,
   },
@@ -322,8 +357,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   permBtn: {
-    minHeight: 38,
-    paddingHorizontal: 15,
+    minHeight: 42,
+    paddingHorizontal: 16,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
@@ -335,8 +370,8 @@ const styles = StyleSheet.create({
     color: COLORS.obsidian,
   },
   permGhostBtn: {
-    minHeight: 38,
-    paddingHorizontal: 15,
+    minHeight: 42,
+    paddingHorizontal: 16,
     borderRadius: RADIUS.pill,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
@@ -357,10 +392,12 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    minHeight: 36,
+    paddingHorizontal: 13,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.inputBg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filterChipActive: {
     backgroundColor: COLORS.primary,

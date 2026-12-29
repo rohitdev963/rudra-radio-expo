@@ -2,13 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  Dimensions,
   Image,
+  KeyboardAvoidingView,
   Modal,
   PanResponder,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -38,6 +40,7 @@ import { ArtworkStage } from './ArtworkStage';
 import { GlassPressable } from './GlassPressable';
 import { PlayerBackdrop } from './PlayerBackdrop';
 import { ProgressBar } from './ProgressBar';
+import { SlidingSegment } from './SlidingSegment';
 
 interface NowPlayingModalProps {
   visible: boolean;
@@ -79,8 +82,6 @@ interface NowPlayingModalProps {
   onOpenQueue: () => void;
   onRetry: () => void;
 }
-
-const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
 /**
  * In-window full-screen Now Playing sheet (no separate Android Dialog window,
@@ -128,7 +129,8 @@ export function NowPlayingModal({
 }: NowPlayingModalProps) {
   const [plOpen, setPlOpen] = useState(false);
   const insets = useSafeAreaInsets();
-  const translateY = useRef(new Animated.Value(SCREEN_H)).current;
+  const { width: winW } = useWindowDimensions();
+  const translateY = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const livePulse = useRef(new Animated.Value(0.45)).current;
 
@@ -193,7 +195,7 @@ export function NowPlayingModal({
 
   if (!visible || !item) return null;
 
-  const artSize = Math.min(292, Math.max(216, SCREEN_W - 76));
+  const artSize = Math.min(292, Math.max(216, winW - 76));
   const themeCfg = getThemeConfig(playerTheme);
   const safeArt = item.artworkUrl && isSafeArtworkUrl(item.artworkUrl) ? item.artworkUrl : null;
   const streamMeta = formatBitrate(item.codec, item.bitrateKbps);
@@ -212,6 +214,7 @@ export function NowPlayingModal({
         themeId={playerTheme}
         daylightMood={daylightMood}
         reduceMotion={reduceMotion}
+        animate={visible}
       />
       {safeArt ? (
         <Image
@@ -290,32 +293,19 @@ export function NowPlayingModal({
               size={artSize}
               reduceMotion={reduceMotion}
             />
-            <View style={styles.styleSwitchRow}>
-              {(['cover', 'vinyl', 'cassette'] as const).map((mode) => {
-                const active = artworkStyle === mode;
-                return (
-                  <GlassPressable
-                    key={mode}
-                    haptic
-                    scaleTo={0.94}
-                    onPress={() => onChangeArtworkStyle(mode)}
-                    style={[
-                      styles.stylePill,
-                      active ? { backgroundColor: `${themeCfg.accent}2B`, borderColor: `${themeCfg.accent}88` } : null,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.stylePillText,
-                        active ? { color: themeCfg.accent } : null,
-                      ]}
-                    >
-                      {mode === 'cover' ? 'Cover' : mode === 'vinyl' ? 'Vinyl' : 'Cassette'}
-                    </Text>
-                  </GlassPressable>
-                );
-              })}
-            </View>
+            <SlidingSegment<ArtworkStyle>
+              compact
+              options={[
+                { id: 'cover', label: 'Cover', accessibilityLabel: 'Artwork style Cover' },
+                { id: 'vinyl', label: 'Vinyl', accessibilityLabel: 'Artwork style Vinyl' },
+                { id: 'cassette', label: 'Cassette', accessibilityLabel: 'Artwork style Cassette' },
+              ]}
+              value={artworkStyle}
+              onChange={onChangeArtworkStyle}
+              accent={themeCfg.accent}
+              reduceMotion={reduceMotion}
+              style={styles.styleSwitchRow}
+            />
           </View>
 
           {/* Title, subtitle & heart */}
@@ -428,7 +418,7 @@ export function NowPlayingModal({
               <Ionicons
                 name="shuffle"
                 size={21}
-                color={shuffleEnabled ? COLORS.primary : COLORS.inkDim}
+                color={shuffleEnabled ? themeCfg.accent : COLORS.inkDim}
               />
             </GlassPressable>
 
@@ -447,7 +437,7 @@ export function NowPlayingModal({
               haptic
               scaleTo={0.92}
               onPress={onTogglePlay}
-              style={styles.bigPlayBtn}
+              style={[styles.bigPlayBtn, { backgroundColor: themeCfg.accent }]}
               accessibilityRole="button"
               accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
             >
@@ -486,17 +476,24 @@ export function NowPlayingModal({
               <Ionicons
                 name="repeat"
                 size={21}
-                color={!item.isLiveRadio && repeatMode !== 'off' ? COLORS.primary : COLORS.inkDim}
+                color={!item.isLiveRadio && repeatMode !== 'off' ? themeCfg.accent : COLORS.inkDim}
               />
               {!item.isLiveRadio && repeatMode === 'one' ? (
-                <Text style={styles.repeatOne}>1</Text>
+                <Text style={[styles.repeatOne, { color: themeCfg.accent }]}>1</Text>
               ) : null}
             </GlassPressable>
           </View>
 
           {/* Compact Volume & Mute strip */}
           <View style={styles.volumeRow}>
-            <GlassPressable haptic onPress={onToggleMute} style={styles.volIconBtn}>
+            <GlassPressable
+              haptic
+              hitSlop={4}
+              onPress={onToggleMute}
+              style={styles.volIconBtn}
+              accessibilityRole="button"
+              accessibilityLabel={isMuted || volume <= 0.01 ? 'Unmute audio' : 'Mute audio'}
+            >
               <Ionicons
                 name={isMuted || volume <= 0.01 ? 'volume-mute' : volume < 0.5 ? 'volume-low' : 'volume-high'}
                 size={18}
@@ -510,10 +507,14 @@ export function NowPlayingModal({
                   <GlassPressable
                     key={lvl}
                     haptic
+                    hitSlop={4}
                     scaleTo={0.94}
                     onPress={() => onSetVolume?.(lvl)}
                     containerStyle={{ flex: 1 }}
                     style={styles.volStepTouch}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Set volume to ${Math.round(lvl * 100)} percent`}
                   >
                     <View
                       style={[
@@ -528,12 +529,15 @@ export function NowPlayingModal({
             {!item.isLiveRadio && onSetPlaybackRate ? (
               <GlassPressable
                 haptic
+                hitSlop={6}
                 scaleTo={0.92}
                 onPress={() => {
                   const idx = PLAYBACK_RATES.indexOf(playbackRate);
                   onSetPlaybackRate(PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length]);
                 }}
                 style={styles.speedPill}
+                accessibilityRole="button"
+                accessibilityLabel={`Playback speed ${playbackRate}x, tap to change`}
               >
                 <Text style={styles.speedText}>{playbackRate}×</Text>
               </GlassPressable>
@@ -542,7 +546,13 @@ export function NowPlayingModal({
 
           {/* Bottom uncluttered action bar */}
           <View style={styles.actionsRow}>
-            <GlassPressable haptic onPress={nextSleep} style={styles.actionItem}>
+            <GlassPressable
+              haptic
+              onPress={nextSleep}
+              style={styles.actionItem}
+              accessibilityRole="button"
+              accessibilityLabel={sleepMinutesLeft > 0 ? `Sleep timer ${sleepMinutesLeft} minutes left` : 'Set sleep timer'}
+            >
               <Ionicons
                 name="moon-outline"
                 size={19}
@@ -558,12 +568,24 @@ export function NowPlayingModal({
               </Text>
             </GlassPressable>
 
-            <GlassPressable haptic onPress={() => setPlOpen(true)} style={styles.actionItem}>
+            <GlassPressable
+              haptic
+              onPress={() => setPlOpen(true)}
+              style={styles.actionItem}
+              accessibilityRole="button"
+              accessibilityLabel="Add current item to playlist"
+            >
               <Ionicons name="add-circle-outline" size={19} color={COLORS.inkMuted} />
               <Text style={styles.actionLabel}>List</Text>
             </GlassPressable>
 
-            <GlassPressable haptic onPress={onOpenQueue} style={styles.actionItem}>
+            <GlassPressable
+              haptic
+              onPress={onOpenQueue}
+              style={styles.actionItem}
+              accessibilityRole="button"
+              accessibilityLabel={`Open queue, ${queueLength} items`}
+            >
               <Ionicons name="albums-outline" size={19} color={COLORS.inkMuted} />
               <Text style={styles.actionLabel}>
                 {queueLength > 0 ? `Queue · ${queueLength}` : 'Queue'}
@@ -571,7 +593,13 @@ export function NowPlayingModal({
             </GlassPressable>
 
             {item.isLiveRadio ? (
-              <GlassPressable haptic onPress={onRetry} style={styles.actionItem}>
+              <GlassPressable
+                haptic
+                onPress={onRetry}
+                style={styles.actionItem}
+                accessibilityRole="button"
+                accessibilityLabel="Reload live radio stream"
+              >
                 <Ionicons name="refresh" size={19} color={COLORS.inkMuted} />
                 <Text style={styles.actionLabel}>Reload</Text>
               </GlassPressable>
@@ -579,33 +607,47 @@ export function NowPlayingModal({
           </View>
 
           <Modal visible={plOpen} transparent animationType="fade" onRequestClose={() => setPlOpen(false)}>
-            <View style={styles.plScrim}>
+            <KeyboardAvoidingView
+              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+              style={styles.plScrim}
+            >
               <View style={styles.plCard}>
                 <Text style={styles.plTitle}>Add to Playlist</Text>
                 {playlists.length === 0 ? (
                   <Text style={styles.plEmpty}>Create a playlist in Library → Lists first.</Text>
                 ) : (
-                  playlists.map((pl) => (
-                    <GlassPressable
-                      key={pl.id}
-                      haptic
-                      onPress={() => {
-                        onAddToPlaylist?.(pl.id, item);
-                        setPlOpen(false);
-                      }}
-                      style={styles.plRow}
-                    >
-                      <Ionicons name="albums-outline" size={18} color={COLORS.inkMuted} />
-                      <Text numberOfLines={1} style={styles.plName}>{pl.name}</Text>
-                      <Text style={styles.plCount}>{pl.items.length}</Text>
-                    </GlassPressable>
-                  ))
+                  <ScrollView style={{ maxHeight: 300 }} showsVerticalScrollIndicator={false}>
+                    {playlists.map((pl) => (
+                      <GlassPressable
+                        key={pl.id}
+                        haptic
+                        onPress={() => {
+                          onAddToPlaylist?.(pl.id, item);
+                          setPlOpen(false);
+                        }}
+                        style={styles.plRow}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Add to playlist ${pl.name}`}
+                      >
+                        <Ionicons name="albums-outline" size={18} color={COLORS.inkMuted} />
+                        <Text numberOfLines={1} style={styles.plName}>{pl.name}</Text>
+                        <Text style={styles.plCount}>{pl.items.length}</Text>
+                      </GlassPressable>
+                    ))}
+                  </ScrollView>
                 )}
-                <GlassPressable haptic onPress={() => setPlOpen(false)} style={styles.plCloseBtn}>
+                <GlassPressable
+                  haptic
+                  hitSlop={4}
+                  onPress={() => setPlOpen(false)}
+                  style={styles.plCloseBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close playlist picker"
+                >
                   <Text style={styles.plCloseText}>Close</Text>
                 </GlassPressable>
               </View>
-            </View>
+            </KeyboardAvoidingView>
           </Modal>
 
           {/* Quiet metadata footnote */}
@@ -671,22 +713,7 @@ const styles = StyleSheet.create({
     marginVertical: 14,
   },
   styleSwitchRow: {
-    flexDirection: 'row',
-    gap: 8,
     marginTop: 14,
-  },
-  stylePill: {
-    paddingHorizontal: 13,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.12)',
-  },
-  stylePillText: {
-    fontFamily: FONTS.body,
-    fontSize: 12,
-    color: COLORS.inkMuted,
   },
   liveLineTrack: {
     height: 2,
@@ -776,7 +803,7 @@ const styles = StyleSheet.create({
   },
   timeText: {
     fontFamily: FONTS.body,
-    fontSize: 11.5,
+    fontSize: 12,
     color: COLORS.inkDim,
     fontVariant: ['tabular-nums'],
   },
@@ -797,10 +824,10 @@ const styles = StyleSheet.create({
   },
   repeatOne: {
     position: 'absolute',
-    top: 8,
-    right: 8,
+    top: 6,
+    right: 6,
     fontFamily: FONTS.mono,
-    fontSize: 8,
+    fontSize: 10,
     color: COLORS.primary,
   },
   skipBtn: {
@@ -846,7 +873,7 @@ const styles = StyleSheet.create({
   footnote: {
     textAlign: 'center',
     fontFamily: FONTS.body,
-    fontSize: 11,
+    fontSize: 11.5,
     color: COLORS.inkDim,
     letterSpacing: 0.25,
     fontVariant: ['tabular-nums'],
@@ -855,7 +882,7 @@ const styles = StyleSheet.create({
   },
   icyStationHint: {
     fontFamily: FONTS.body,
-    fontSize: 11.5,
+    fontSize: 12,
     color: COLORS.inkDim,
     marginTop: 2,
   },
@@ -866,8 +893,9 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   volIconBtn: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -877,21 +905,24 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   volStepTouch: {
-    paddingVertical: 10,
+    minHeight: 36,
+    justifyContent: 'center',
   },
   volBar: {
     height: 4,
     borderRadius: 4,
   },
   speedPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    minHeight: 36,
+    paddingHorizontal: 12,
     borderRadius: RADIUS.pill,
     backgroundColor: 'rgba(255,255,255,0.10)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   speedText: {
     fontFamily: FONTS.mono,
-    fontSize: 11.5,
+    fontSize: 12,
     color: COLORS.ink,
   },
   plScrim: {
@@ -941,11 +972,13 @@ const styles = StyleSheet.create({
   },
   plCloseBtn: {
     alignSelf: 'flex-end',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    minHeight: 42,
+    paddingHorizontal: 18,
     marginTop: 4,
     borderRadius: RADIUS.pill,
     backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   plCloseText: {
     fontFamily: FONTS.heading,

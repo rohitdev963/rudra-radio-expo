@@ -1,9 +1,20 @@
 import React, { useState } from 'react';
-import { Alert, FlatList, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AudioItem, Playlist } from '../types/audio';
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
 import { GlassPressable } from '../components/GlassPressable';
+import { SlidingSegment } from '../components/SlidingSegment';
 import { StationRow } from '../components/StationRow';
 
 type FavSegment = 'saved' | 'recents' | 'playlists';
@@ -16,6 +27,7 @@ interface FavoritesScreenProps {
   currentId?: string;
   isPlaying: boolean;
   bottomPadding: number;
+  accent?: string;
   reduceMotion?: boolean;
   onPlayItem: (item: AudioItem, list: AudioItem[]) => void;
   onToggleFavorite: (item: AudioItem) => void;
@@ -34,6 +46,7 @@ export function FavoritesScreen({
   currentId,
   isPlaying,
   bottomPadding,
+  accent = COLORS.primary,
   reduceMotion = false,
   onPlayItem,
   onToggleFavorite,
@@ -86,88 +99,106 @@ export function FavoritesScreen({
           </Text>
         </View>
         {activePlaylist ? (
-          <GlassPressable haptic onPress={() => setOpenPlaylistId(null)} style={styles.clearBtn}>
+          <GlassPressable
+            haptic
+            hitSlop={4}
+            onPress={() => setOpenPlaylistId(null)}
+            style={styles.clearBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Back to playlists"
+          >
             <Text style={[styles.clearText, { color: COLORS.ink }]}>Back</Text>
           </GlassPressable>
         ) : segment === 'recents' && recents.length > 0 ? (
-          <GlassPressable haptic onPress={confirmClearRecents} style={styles.clearBtn}>
+          <GlassPressable
+            haptic
+            hitSlop={4}
+            onPress={confirmClearRecents}
+            style={styles.clearBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Clear listening history"
+          >
             <Text style={styles.clearText}>Clear</Text>
           </GlassPressable>
         ) : segment === 'playlists' ? (
-          <GlassPressable haptic onPress={() => setNewOpen(true)} style={[styles.clearBtn, { backgroundColor: COLORS.primary }]}>
+          <GlassPressable
+            haptic
+            hitSlop={4}
+            onPress={() => setNewOpen(true)}
+            style={[styles.clearBtn, { backgroundColor: accent }]}
+            accessibilityRole="button"
+            accessibilityLabel="Create new playlist"
+          >
             <Text style={[styles.clearText, { color: COLORS.obsidian }]}>+ New</Text>
           </GlassPressable>
         ) : null}
       </View>
 
       {!activePlaylist ? (
-        <View style={styles.segmentWrap}>
-          <GlassPressable
-            haptic
-            scaleTo={0.97}
-            onPress={() => setSegment('saved')}
-            containerStyle={{ flex: 1 }}
-            style={[styles.segBtn, segment === 'saved' ? styles.segBtnActive : null]}
-          >
-            <Text style={[styles.segText, segment === 'saved' ? styles.segTextActive : null]}>
-              Saved ({favorites.length})
-            </Text>
-          </GlassPressable>
-          <GlassPressable
-            haptic
-            scaleTo={0.97}
-            onPress={() => setSegment('playlists')}
-            containerStyle={{ flex: 1 }}
-            style={[styles.segBtn, segment === 'playlists' ? styles.segBtnActive : null]}
-          >
-            <Text style={[styles.segText, segment === 'playlists' ? styles.segTextActive : null]}>
-              Lists ({playlists.length})
-            </Text>
-          </GlassPressable>
-          <GlassPressable
-            haptic
-            scaleTo={0.97}
-            onPress={() => setSegment('recents')}
-            containerStyle={{ flex: 1 }}
-            style={[styles.segBtn, segment === 'recents' ? styles.segBtnActive : null]}
-          >
-            <Text style={[styles.segText, segment === 'recents' ? styles.segTextActive : null]}>
-              Recent ({recents.length})
-            </Text>
-          </GlassPressable>
-        </View>
+        <SlidingSegment<FavSegment>
+          options={[
+            {
+              id: 'saved',
+              label: `Saved (${favorites.length})`,
+              accessibilityLabel: `Saved stations, ${favorites.length}`,
+            },
+            {
+              id: 'playlists',
+              label: `Lists (${playlists.length})`,
+              accessibilityLabel: `Playlists, ${playlists.length}`,
+            },
+            {
+              id: 'recents',
+              label: `Recent (${recents.length})`,
+              accessibilityLabel: `Recent items, ${recents.length}`,
+            },
+          ]}
+          value={segment}
+          onChange={setSegment}
+          accent={accent}
+          reduceMotion={reduceMotion}
+          style={styles.segmentWrap}
+        />
       ) : null}
 
       {segment === 'playlists' && !activePlaylist ? (
         <View style={styles.playlistList}>
           {playlists.map((pl) => (
-            <GlassPressable
-              key={pl.id}
-              haptic
-              scaleTo={0.985}
-              onPress={() => setOpenPlaylistId(pl.id)}
-              style={styles.playlistCard}
-            >
-              <View style={styles.playlistIcon}>
-                <Ionicons name="albums-outline" size={22} color={COLORS.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text numberOfLines={1} style={styles.playlistName}>{pl.name}</Text>
-                <Text style={styles.playlistMeta}>
-                  {pl.items.length} {pl.items.length === 1 ? 'track / station' : 'tracks & stations'}
-                </Text>
-              </View>
+            <View key={pl.id} style={styles.playlistCard}>
+              <GlassPressable
+                haptic
+                scaleTo={0.985}
+                onPress={() => setOpenPlaylistId(pl.id)}
+                containerStyle={{ flex: 1 }}
+                style={styles.playlistMainPress}
+                accessibilityRole="button"
+                accessibilityLabel={`Open playlist ${pl.name}`}
+              >
+                <View style={styles.playlistIcon}>
+                  <Ionicons name="albums-outline" size={22} color={accent} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={styles.playlistName}>{pl.name}</Text>
+                  <Text style={styles.playlistMeta}>
+                    {pl.items.length} {pl.items.length === 1 ? 'track / station' : 'tracks & stations'}
+                  </Text>
+                </View>
+              </GlassPressable>
               {pl.items.length > 0 ? (
                 <GlassPressable
                   haptic
+                  hitSlop={4}
                   onPress={() => onPlayItem(pl.items[0], pl.items)}
-                  style={styles.plPlayBtn}
+                  style={[styles.plPlayBtn, { backgroundColor: accent }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Play playlist ${pl.name}`}
                 >
                   <Ionicons name="play" size={16} color={COLORS.obsidian} style={{ marginLeft: 1 }} />
                 </GlassPressable>
               ) : null}
               <GlassPressable
                 haptic
+                hitSlop={4}
                 onPress={() =>
                   Alert.alert('Delete Playlist', `Delete "${pl.name}"?`, [
                     { text: 'Cancel', style: 'cancel' },
@@ -175,10 +206,12 @@ export function FavoritesScreen({
                   ])
                 }
                 style={styles.plTrashBtn}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete playlist ${pl.name}`}
               >
-                <Ionicons name="trash-outline" size={17} color={COLORS.inkDim} />
+                <Ionicons name="trash-outline" size={18} color={COLORS.inkDim} />
               </GlassPressable>
-            </GlassPressable>
+            </View>
           ))}
         </View>
       ) : null}
@@ -192,6 +225,10 @@ export function FavoritesScreen({
       keyExtractor={(item, idx) => `${segment}:${activePlaylist?.id ?? ''}:${item.id}:${idx}`}
       ListHeaderComponent={listHeader}
       contentContainerStyle={[styles.listContent, { paddingBottom: bottomPadding }]}
+      initialNumToRender={12}
+      maxToRenderPerBatch={12}
+      windowSize={5}
+      removeClippedSubviews
       renderItem={({ item, index }) => (
         <StationRow
           item={item}
@@ -199,6 +236,7 @@ export function FavoritesScreen({
           isPlaying={item.id === currentId && isPlaying}
           isFavorite={item.isLiveRadio ? favoriteIds.has(item.id) : false}
           showDivider={index < data.length - 1}
+          accent={accent}
           onPress={() => onPlayItem(item, data)}
           onToggleFavorite={!activePlaylist && item.isLiveRadio ? () => onToggleFavorite(item) : undefined}
           onRemove={activePlaylist ? () => onRemoveFromPlaylist?.(activePlaylist.id, item.id) : undefined}
@@ -230,27 +268,42 @@ export function FavoritesScreen({
                 : 'Stations and tracks you listen to appear here.'}
           </Text>
           {segment === 'playlists' && !activePlaylist ? (
-            <GlassPressable haptic onPress={() => setNewOpen(true)} style={styles.ctaBtn}>
+            <GlassPressable
+              haptic
+              onPress={() => setNewOpen(true)}
+              style={[styles.ctaBtn, { backgroundColor: accent }]}
+              accessibilityRole="button"
+              accessibilityLabel="Create new playlist"
+            >
               <Text style={styles.ctaText}>Create Playlist</Text>
             </GlassPressable>
           ) : (
-            <GlassPressable haptic onPress={onBrowseRadio} style={styles.ctaBtn}>
+            <GlassPressable
+              haptic
+              onPress={onBrowseRadio}
+              style={[styles.ctaBtn, { backgroundColor: accent }]}
+              accessibilityRole="button"
+              accessibilityLabel="Browse radio stations"
+            >
               <Text style={styles.ctaText}>Browse Radio</Text>
             </GlassPressable>
           )}
           {segment === 'saved' && quickSuggestions.length > 0 ? (
             <View style={styles.suggestWrap}>
-              <Text style={styles.suggestLabel}>QUICK ADD POPULAR STATIONS</Text>
+              <Text style={styles.suggestLabel}>Quick add popular stations</Text>
               <View style={styles.suggestRow}>
                 {quickSuggestions.slice(0, 5).map((st) => (
                   <GlassPressable
                     key={st.id}
                     haptic
+                    hitSlop={4}
                     scaleTo={0.95}
                     onPress={() => onToggleFavorite(st)}
                     style={styles.suggestChip}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Save station ${st.title}`}
                   >
-                    <Ionicons name="add" size={14} color={COLORS.primary} />
+                    <Ionicons name="add" size={14} color={accent} />
                     <Text numberOfLines={1} style={styles.suggestChipText}>
                       {st.title}
                     </Text>
@@ -265,7 +318,10 @@ export function FavoritesScreen({
     />
 
     <Modal visible={newOpen} transparent animationType="fade" onRequestClose={() => setNewOpen(false)}>
-      <View style={styles.modalScrim}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.modalScrim}
+      >
         <View style={styles.modalCard}>
           <Text style={styles.modalTitle}>New Playlist</Text>
           <TextInput
@@ -273,19 +329,34 @@ export function FavoritesScreen({
             onChangeText={setNewName}
             placeholder="e.g. Night Drive, Gym, Chill"
             placeholderTextColor={COLORS.inkDim}
+            accessibilityLabel="Playlist name"
             style={styles.modalInput}
             maxLength={48}
           />
           <View style={styles.modalActions}>
-            <GlassPressable haptic onPress={() => setNewOpen(false)} style={styles.clearBtn}>
+            <GlassPressable
+              haptic
+              hitSlop={4}
+              onPress={() => setNewOpen(false)}
+              style={styles.clearBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel creating playlist"
+            >
               <Text style={[styles.clearText, { color: COLORS.ink }]}>Cancel</Text>
             </GlassPressable>
-            <GlassPressable haptic onPress={submitPlaylist} style={[styles.clearBtn, { backgroundColor: COLORS.primary }]}>
+            <GlassPressable
+              haptic
+              hitSlop={4}
+              onPress={submitPlaylist}
+              style={[styles.clearBtn, { backgroundColor: accent }]}
+              accessibilityRole="button"
+              accessibilityLabel="Create playlist"
+            >
               <Text style={[styles.clearText, { color: COLORS.obsidian }]}>Create</Text>
             </GlassPressable>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
     </>
   );
@@ -320,8 +391,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   clearBtn: {
-    minHeight: 36,
-    paddingHorizontal: 14,
+    minHeight: 40,
+    paddingHorizontal: 15,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.inputBg,
     alignItems: 'center',
@@ -333,31 +404,7 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
   },
   segmentWrap: {
-    flexDirection: 'row',
-    padding: 3,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.inputBg,
     marginBottom: SPACING.md,
-    gap: 3,
-  },
-  segBtn: {
-    minHeight: 36,
-    borderRadius: RADIUS.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segBtnActive: {
-    backgroundColor: '#2A2A31',
-  },
-  segText: {
-    fontFamily: FONTS.body,
-    fontSize: 13.5,
-    color: COLORS.inkMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  segTextActive: {
-    fontFamily: FONTS.heading,
-    color: COLORS.primary,
   },
   empty: {
     alignItems: 'center',
@@ -399,10 +446,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   suggestLabel: {
-    fontFamily: FONTS.body,
-    fontSize: 11,
-    letterSpacing: 0.7,
-    color: COLORS.inkDim,
+    fontFamily: FONTS.heading,
+    fontSize: 12.5,
+    letterSpacing: 0.1,
+    color: COLORS.inkMuted,
     marginBottom: 10,
   },
   suggestRow: {
@@ -433,10 +480,18 @@ const styles = StyleSheet.create({
   playlistCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 6,
     backgroundColor: COLORS.obsidianElevated,
     borderRadius: RADIUS.md,
-    padding: 12,
+    paddingLeft: 12,
+    paddingRight: 6,
+    paddingVertical: 6,
+  },
+  playlistMainPress: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 6,
   },
   playlistIcon: {
     width: 44,
@@ -458,16 +513,17 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   plPlayBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   plTrashBtn: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -12,12 +12,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, FONTS, RADIUS } from '../theme/tokens';
+import { COLORS, FONTS, mixPerceptualRgba, RADIUS } from '../theme/tokens';
 import { GlassPressable } from './GlassPressable';
 
 interface CurvySearchBarProps {
   value: string;
   placeholder: string;
+  accent?: string;
   onChangeText: (text: string) => void;
   onSubmitEditing?: () => void;
   onClear: () => void;
@@ -25,13 +26,14 @@ interface CurvySearchBarProps {
 }
 
 /**
- * Native React Native adaptation of Uiverse curvy-earwig-22:
- * deep #010201 search field framed by rotating violet (#402FB5) & magenta (#CF30AA)
- * glow borders when focused, with zero heavy CSS blur layers.
+ * Refined Hi-Fi adaptation of Uiverse curvy-earwig-22:
+ * quiet charcoal input well framed by a restrained rotating accent hairline
+ * when focused (zero neon violet/magenta clash or heavy blur layers).
  */
 export function CurvySearchBar({
   value,
   placeholder,
+  accent = COLORS.primary,
   onChangeText,
   onSubmitEditing,
   onClear,
@@ -62,13 +64,15 @@ export function CurvySearchBar({
     outputRange: ['0deg', '360deg'],
   });
 
+  const spinSoft = mixPerceptualRgba(accent, '#18181C', 0.65);
+
   return (
-    <View style={[styles.outerGlow, focused ? styles.outerGlowFocused : null]}>
+    <View style={styles.outer}>
       <View style={styles.borderClip}>
         {focused ? (
           <Animated.View style={[styles.spinnerWrap, { transform: [{ rotate }] }]}>
             <LinearGradient
-              colors={['#1C191C', '#402FB5', '#A099D8', '#1C191C', '#CF30AA', '#DFA2DA', '#1C191C']}
+              colors={['#1C1C22', spinSoft, accent, '#1C1C22', 'rgba(255,255,255,0.34)', spinSoft, '#1C1C22']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={StyleSheet.absoluteFill}
@@ -76,7 +80,7 @@ export function CurvySearchBar({
           </Animated.View>
         ) : (
           <LinearGradient
-            colors={['rgba(64,47,181,0.38)', 'rgba(255,255,255,0.08)', 'rgba(207,48,170,0.34)']}
+            colors={[COLORS.hairlineStrong, COLORS.hairlineSoft, COLORS.hairlineStrong]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
@@ -87,7 +91,7 @@ export function CurvySearchBar({
           <Ionicons
             name="search"
             size={17}
-            color={focused ? '#E9D9EA' : COLORS.inkDim}
+            color={focused ? accent : COLORS.inkDim}
           />
           <TextInput
             value={value}
@@ -96,20 +100,22 @@ export function CurvySearchBar({
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             placeholder={placeholder}
-            placeholderTextColor="#A9A2AA"
+            placeholderTextColor={COLORS.inkDim}
             returnKeyType="search"
             autoCapitalize="none"
             autoCorrect={false}
+            accessibilityLabel={placeholder}
             style={styles.input}
           />
           {value.length > 0 ? (
             <GlassPressable
               onPress={onClear}
+              hitSlop={4}
               style={styles.clearBtn}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
             >
-              <Ionicons name="close-circle" size={18} color={COLORS.inkDim} />
+              <Ionicons name="close-circle" size={18} color={COLORS.inkMuted} />
             </GlassPressable>
           ) : null}
         </View>
@@ -119,23 +125,12 @@ export function CurvySearchBar({
 }
 
 const styles = StyleSheet.create({
-  outerGlow: {
-    borderRadius: RADIUS.md + 2,
-    shadowColor: '#402FB5',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0,
-    shadowRadius: 0,
-  },
-  outerGlowFocused: {
-    shadowColor: '#CF30AA',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.42,
-    shadowRadius: 12,
-    elevation: 8,
+  outer: {
+    borderRadius: RADIUS.md + 1,
   },
   borderClip: {
     borderRadius: RADIUS.md + 1,
-    padding: 1.5,
+    padding: 1.25,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -151,22 +146,23 @@ const styles = StyleSheet.create({
   inner: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 44,
-    paddingHorizontal: 13,
+    minHeight: 46,
+    paddingLeft: 13,
+    paddingRight: 4,
     borderRadius: RADIUS.md,
-    backgroundColor: '#0A090D',
+    backgroundColor: COLORS.inputBg,
     gap: 8,
   },
   input: {
     flex: 1,
     fontFamily: FONTS.body,
     fontSize: 15,
-    color: '#FFFFFF',
-    paddingVertical: 9,
+    color: COLORS.ink,
+    paddingVertical: 10,
   },
   clearBtn: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
