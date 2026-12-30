@@ -22,7 +22,7 @@ interface StationArtworkProps {
  * Always renders the editorial monogram vinyl tile underneath so loading,
  * failed, transparent, or tiny spacer favicons never leave a blank dark box.
  */
-export function StationArtwork({
+export const StationArtwork = React.memo(function StationArtwork({
   uri,
   seed,
   title = '',
@@ -118,7 +118,7 @@ export function StationArtwork({
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   outer: {

@@ -4,9 +4,9 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -22,6 +22,17 @@ import {
 import { COLORS, FONTS, PLAYER_THEMES, RADIUS, SPACING } from '../theme/tokens';
 import { DayNightSwitch } from '../components/DayNightSwitch';
 import { GlassPressable } from '../components/GlassPressable';
+import { PixelCoinSwitch } from '../components/PixelCoinSwitch';
+import { RotaryWheelOption, RotaryWheelSelector } from '../components/RotaryWheelSelector';
+import { SlidingSegment } from '../components/SlidingSegment';
+
+const SLEEP_DIAL_OPTIONS: readonly RotaryWheelOption<SleepPreset>[] = [
+  { id: 0, num: '00', label: 'OFF' },
+  { id: 15, num: '01', label: '15 MIN' },
+  { id: 30, num: '02', label: '30 MIN' },
+  { id: 45, num: '03', label: '45 MIN' },
+  { id: 60, num: '04', label: '60 MIN' },
+];
 
 interface SettingsScreenProps {
   settings: AppSettings;
@@ -47,7 +58,7 @@ interface SettingsScreenProps {
   onRestoreBackup?: (rawJson: string) => boolean;
 }
 
-export function SettingsScreen({
+export const SettingsScreen = React.memo(function SettingsScreen({
   settings,
   sleepPreset,
   sleepMinutesLeft,
@@ -153,30 +164,17 @@ export function SettingsScreen({
         <View style={styles.divider} />
 
         <Text style={[styles.rowTitle, { marginBottom: 10 }]}>Now Playing Artwork Style</Text>
-        <View style={styles.pillRow}>
-          {(['cover', 'vinyl', 'cassette'] as const).map((mode) => {
-            const active = settings.artworkStyle === mode;
-            const modeLabel = mode === 'cover' ? 'Cover' : mode === 'vinyl' ? 'Vinyl' : 'Cassette';
-            return (
-              <GlassPressable
-                key={mode}
-                haptic
-                hitSlop={4}
-                scaleTo={0.94}
-                onPress={() => onSelectArtworkStyle(mode)}
-                containerStyle={{ flex: 1 }}
-                style={[styles.sleepPill, active ? { backgroundColor: accent } : null]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={`Default artwork style ${modeLabel}`}
-              >
-                <Text style={[styles.sleepPillText, active ? styles.sleepPillTextActive : null]}>
-                  {modeLabel}
-                </Text>
-              </GlassPressable>
-            );
-          })}
-        </View>
+        <SlidingSegment<ArtworkStyle>
+          options={[
+            { id: 'cover', label: 'Cover', metal: 'silver', accessibilityLabel: 'Default artwork style Cover' },
+            { id: 'vinyl', label: 'Vinyl', metal: 'gold', accessibilityLabel: 'Default artwork style Vinyl' },
+            { id: 'cassette', label: 'Cassette', metal: 'platinum', accessibilityLabel: 'Default artwork style Cassette' },
+          ]}
+          value={settings.artworkStyle}
+          onChange={onSelectArtworkStyle}
+          accent={accent}
+          reduceMotion={reduceMotion}
+        />
       </View>
 
       {/* Sleep Timer */}
@@ -188,7 +186,15 @@ export function SettingsScreen({
             {sleepMinutesLeft > 0 ? `${sleepMinutesLeft} min left` : 'Off'}
           </Text>
         </View>
-        <View style={styles.pillRow}>
+        <RotaryWheelSelector<SleepPreset>
+          options={SLEEP_DIAL_OPTIONS}
+          value={sleepPreset}
+          onChange={onSelectSleep}
+          accent={COLORS.liveCoral}
+          reduceMotion={reduceMotion}
+          accessibilityLabel="Sleep timer dial"
+        />
+        <View style={[styles.pillRow, { marginTop: 10 }]}>
           {SLEEP_PRESETS.map((preset) => {
             const active = preset === sleepPreset;
             return (
@@ -223,11 +229,12 @@ export function SettingsScreen({
               Retry once if a live stream drops unexpectedly.
             </Text>
           </View>
-          <Switch
+          <PixelCoinSwitch
             value={settings.autoReconnect}
             onValueChange={onToggleAutoReconnect}
-            trackColor={{ false: '#2C2C32', true: `${accent}66` }}
-            thumbColor={settings.autoReconnect ? accent : COLORS.inkMuted}
+            onColor={accent}
+            accessibilityLabel="Toggle auto-reconnect for live streams"
+            reduceMotion={reduceMotion}
           />
         </View>
 
@@ -240,11 +247,12 @@ export function SettingsScreen({
               Keeps notification sounds and short clips out of Music.
             </Text>
           </View>
-          <Switch
+          <PixelCoinSwitch
             value={settings.hideShortClips}
             onValueChange={onToggleHideShort}
-            trackColor={{ false: '#2C2C32', true: `${accent}66` }}
-            thumbColor={settings.hideShortClips ? accent : COLORS.inkMuted}
+            onColor={accent}
+            accessibilityLabel="Toggle hiding audio clips shorter than 30 seconds"
+            reduceMotion={reduceMotion}
           />
         </View>
 
@@ -346,6 +354,12 @@ export function SettingsScreen({
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalScrim}
         >
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setRestoreOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close restore backup dialog"
+          />
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Restore Backup JSON</Text>
             <TextInput
@@ -353,6 +367,7 @@ export function SettingsScreen({
               onChangeText={setRestoreText}
               placeholder='Paste exported JSON here...'
               placeholderTextColor={COLORS.inkDim}
+              autoFocus
               accessibilityLabel="Backup JSON input"
               multiline
               style={styles.modalArea}
@@ -398,7 +413,7 @@ export function SettingsScreen({
       </View>
     </ScrollView>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

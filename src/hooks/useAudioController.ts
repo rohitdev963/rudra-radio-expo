@@ -263,6 +263,7 @@ export function useAudioController({
       if (!item || item.isLiveRadio) return;
       const dur = status.duration > 0 ? status.duration : (item.durationMs ?? 0) / 1000;
       const clamped = dur > 0 ? Math.min(dur, Math.max(0, targetSec)) : Math.max(0, targetSec);
+      lastFinishedKeyRef.current = null;
       player.seekTo(clamped).catch(() => {});
     },
     [player, status.duration]
@@ -351,9 +352,14 @@ export function useAudioController({
     const next = !mutedRef.current;
     setIsMuted(next);
     mutedRef.current = next;
+    const restoredVol = volumeRef.current <= 0.001 ? 0.5 : volumeRef.current;
+    if (!next && volumeRef.current <= 0.001) {
+      setVolumeState(restoredVol);
+      volumeRef.current = restoredVol;
+    }
     try {
       player.muted = next;
-      player.volume = next ? 0 : Math.max(0.1, volumeRef.current);
+      player.volume = next ? 0 : restoredVol;
     } catch {
       // ignore
     }
@@ -468,7 +474,10 @@ export function useAudioController({
 
   // Handle end-of-track auto advance for local music
   useEffect(() => {
-    if (!status.didJustFinish) return;
+    if (!status.didJustFinish) {
+      lastFinishedKeyRef.current = null;
+      return;
+    }
     const item = itemRef.current;
     if (!item || item.isLiveRadio) return;
     const finishKey = `${item.id}:${indexRef.current}`;

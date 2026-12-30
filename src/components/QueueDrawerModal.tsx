@@ -134,10 +134,12 @@ export function QueueDrawerModal({
                       <Text style={styles.indexText}>{index + 1}</Text>
                       <StationArtwork
                         uri={item.artworkUrl}
+                        seed={item.id}
                         title={item.title}
                         isLiveRadio={item.isLiveRadio}
                         size={42}
                         borderRadius={8}
+                        cropBorder={item.isLiveRadio}
                       />
                       <View style={styles.textCol}>
                         <Text

@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   Alert,
   BackHandler,
+  Keyboard,
   Share,
   StyleSheet,
   View,
@@ -30,6 +31,7 @@ import {
   requestAudioPermission,
   scanDeviceMusic,
 } from './src/services/localMusic';
+import { isSafePublicHttpsUrl } from './src/services/security';
 import {
   buildBackupJson,
   clearStoredList,
@@ -110,6 +112,7 @@ function RudraAppContent() {
   });
 
   const favoriteIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
+  const quickSuggestions = useMemo(() => stations.slice(0, 5), [stations]);
 
   const combinedMusicTracks = useMemo(() => {
     const map = new Map<string, AudioItem>();
@@ -144,7 +147,15 @@ function RudraAppContent() {
     }
   }, []);
 
+  const cancelPendingSearch = useCallback(() => {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+  }, []);
+
   const runSearch = useCallback(async (query: string) => {
+    cancelPendingSearch();
     const clean = query.trim();
     if (!clean) {
       void loadPresetStations(activePreset);
@@ -166,7 +177,7 @@ function RudraAppContent() {
         setRefreshingStations(false);
       }
     }
-  }, [activePreset, loadPresetStations]);
+  }, [activePreset, cancelPendingSearch, loadPresetStations]);
 
   const rescanMusic = useCallback(async () => {
     setScanningMusic(true);
@@ -272,22 +283,20 @@ function RudraAppContent() {
 
   const handleSelectPreset = useCallback(
     (presetId: string) => {
-      if (searchTimerRef.current) {
-        clearTimeout(searchTimerRef.current);
-        searchTimerRef.current = null;
-      }
+      cancelPendingSearch();
+      Keyboard.dismiss();
       setSearchQuery('');
       setActivePreset(presetId);
       updateSettings({ lastPreset: presetId });
       void loadPresetStations(presetId);
     },
-    [loadPresetStations, updateSettings]
+    [cancelPendingSearch, loadPresetStations, updateSettings]
   );
 
   const handleSearchChange = useCallback(
     (text: string) => {
       setSearchQuery(text);
-      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+      cancelPendingSearch();
       if (!text.trim()) {
         void loadPresetStations(activePreset);
         return;
@@ -297,8 +306,26 @@ function RudraAppContent() {
         void runSearch(text);
       }, 420);
     },
-    [activePreset, loadPresetStations, runSearch]
+    [activePreset, cancelPendingSearch, loadPresetStations, runSearch]
   );
+
+  const handleSearchSubmit = useCallback(() => {
+    cancelPendingSearch();
+    Keyboard.dismiss();
+    void runSearch(searchQuery);
+  }, [cancelPendingSearch, runSearch, searchQuery]);
+
+  const handleClearSearch = useCallback(() => {
+    cancelPendingSearch();
+    setSearchQuery('');
+    void loadPresetStations(activePreset);
+  }, [activePreset, cancelPendingSearch, loadPresetStations]);
+
+  const handleRefreshRadio = useCallback(() => {
+    cancelPendingSearch();
+    if (searchQuery.trim()) void runSearch(searchQuery);
+    else void loadPresetStations(activePreset, true);
+  }, [activePreset, cancelPendingSearch, loadPresetStations, runSearch, searchQuery]);
 
   const handleToggleFavorite = useCallback((item: AudioItem) => {
     if (!item.isLiveRadio) return;
@@ -395,6 +422,108 @@ function RudraAppContent() {
     });
     audio.playItem(item, [item, ...stations]);
   }, [audio, stations]);
+
+  const handleDeleteCustomStation = useCallback((id: string) => {
+    setCustomStations((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      saveCustomStations(next).catch(() => {});
+      return next;
+    });
+    setFavorites((prev) => {
+      if (!prev.some((f) => f.id === id)) return prev;
+      const next = prev.filter((f) => f.id !== id);
+      saveFavorites(next).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const handleShareItem = useCallback((item: AudioItem) => {
+    const lines = [item.title, item.subtitle];
+    if (item.isLiveRadio && isSafePublicHttpsUrl(item.streamUrl)) {
+      lines.push(item.streamUrl);
+    }
+    Share.share({
+      title: item.title,
+      message: lines.filter(Boolean).join('\n'),
+    }).catch(() => {});
+  }, []);
+
+  const handleOpenQueue = useCallback(() => setQueueOpen(true), []);
+  const handleCloseQueue = useCallback(() => setQueueOpen(false), []);
+  const handleOpenNowPlaying = useCallback(() => setNowPlayingOpen(true), []);
+  const handleCloseNowPlaying = useCallback(() => setNowPlayingOpen(false), []);
+  const handleBrowseRadio = useCallback(() => setActiveTab('radio'), []);
+  const handleToggleHideShort = useCallback(() => {
+    setSettings((prev) => {
+      const next = { ...prev, hideShortClips: !prev.hideShortClips };
+      saveSettings(next).catch(() => {});
+      return next;
+    });
+  }, []);
+  const handleToggleShuffle = useCallback(() => {
+    setSettings((prev) => {
+      const next = { ...prev, shuffleEnabled: !prev.shuffleEnabled };
+      saveSettings(next).catch(() => {});
+      return next;
+    });
+  }, []);
+  const handleCycleRepeat = useCallback(() => {
+    setSettings((prev) => {
+      const next: AppSettings = {
+        ...prev,
+        repeatMode:
+          prev.repeatMode === 'off'
+            ? 'all'
+            : prev.repeatMode === 'all'
+              ? 'one'
+              : 'off',
+      };
+      saveSettings(next).catch(() => {});
+      return next;
+    });
+  }, []);
+  const handleSelectTheme = useCallback(
+    (playerTheme: AppSettings['playerTheme']) => updateSettings({ playerTheme }),
+    [updateSettings]
+  );
+  const handleSelectArtworkStyle = useCallback(
+    (artworkStyle: AppSettings['artworkStyle']) => updateSettings({ artworkStyle }),
+    [updateSettings]
+  );
+  const handleToggleDaylightMood = useCallback(
+    (daylightMood: boolean) => updateSettings({ daylightMood }),
+    [updateSettings]
+  );
+  const handleSetHideShort = useCallback(
+    (hideShortClips: boolean) => updateSettings({ hideShortClips }),
+    [updateSettings]
+  );
+  const handleToggleAutoReconnect = useCallback(
+    (autoReconnect: boolean) => updateSettings({ autoReconnect }),
+    [updateSettings]
+  );
+  const handleRescanAndSwitch = useCallback(() => {
+    setActiveTab('music');
+    void rescanMusic();
+  }, [rescanMusic]);
+  const handleSelectQueueIndex = useCallback(
+    (idx: number) => {
+      audio.playIndex(idx);
+      setQueueOpen(false);
+    },
+    [audio]
+  );
+  const handleClearQueueAndClose = useCallback(() => {
+    audio.clearQueue();
+    setQueueOpen(false);
+    setNowPlayingOpen(false);
+  }, [audio]);
+  const handleToggleCurrentFavorite = useCallback(() => {
+    if (audio.currentItem) handleToggleFavorite(audio.currentItem);
+  }, [audio.currentItem, handleToggleFavorite]);
+  const handleShareCurrent = useCallback(() => {
+    if (audio.currentItem) handleShareItem(audio.currentItem);
+  }, [audio.currentItem, handleShareItem]);
 
   const handleSurpriseMe = useCallback(() => {
     const pool = stations.length > 0 ? stations : [...customStations, ...favorites];
@@ -510,17 +639,10 @@ function RudraAppContent() {
             reduceMotion={reduceMotion}
             onSelectPreset={handleSelectPreset}
             onSearchChange={handleSearchChange}
-            onSearchSubmit={() => void runSearch(searchQuery)}
-            onClearSearch={() => {
-              setSearchQuery('');
-              void loadPresetStations(activePreset);
-            }}
-            onRefresh={() =>
-              searchQuery.trim()
-                ? void runSearch(searchQuery)
-                : void loadPresetStations(activePreset, true)
-            }
-            onPlayStation={(item, list) => audio.playItem(item, list)}
+            onSearchSubmit={handleSearchSubmit}
+            onClearSearch={handleClearSearch}
+            onRefresh={handleRefreshRadio}
+            onPlayStation={audio.playItem}
             onToggleFavorite={handleToggleFavorite}
             onAddCustomStation={handleAddCustomStation}
             onSurpriseMe={handleSurpriseMe}
@@ -539,11 +661,11 @@ function RudraAppContent() {
             bottomPadding={listBottomPadding}
             accent={activeTheme.accent}
             reduceMotion={reduceMotion}
-            onRequestPermission={() => void handleRequestPermission()}
-            onRescan={() => void rescanMusic()}
-            onPickFiles={() => void handlePickFiles()}
-            onToggleHideShort={() => updateSettings({ hideShortClips: !settings.hideShortClips })}
-            onPlayTrack={(item, list) => audio.playItem(item, list)}
+            onRequestPermission={handleRequestPermission}
+            onRescan={rescanMusic}
+            onPickFiles={handlePickFiles}
+            onToggleHideShort={handleToggleHideShort}
+            onPlayTrack={audio.playItem}
             onPlayAllShuffle={handlePlayAllShuffle}
             onRemoveImported={handleRemoveImported}
           />
@@ -553,17 +675,19 @@ function RudraAppContent() {
           <FavoritesScreen
             favorites={favorites}
             recents={recents}
+            customStations={customStations}
             playlists={playlists}
-            quickSuggestions={stations.slice(0, 5)}
+            quickSuggestions={quickSuggestions}
             currentId={audio.currentItem?.id}
             isPlaying={audio.isPlaying}
             bottomPadding={listBottomPadding}
             accent={activeTheme.accent}
             reduceMotion={reduceMotion}
-            onPlayItem={(item, list) => audio.playItem(item, list)}
+            onPlayItem={audio.playItem}
             onToggleFavorite={handleToggleFavorite}
+            onDeleteCustomStation={handleDeleteCustomStation}
             onClearRecents={handleClearRecents}
-            onBrowseRadio={() => setActiveTab('radio')}
+            onBrowseRadio={handleBrowseRadio}
             onCreatePlaylist={handleCreatePlaylist}
             onDeletePlaylist={handleDeletePlaylist}
             onRemoveFromPlaylist={handleRemoveFromPlaylist}
@@ -582,18 +706,15 @@ function RudraAppContent() {
             accent={activeTheme.accent}
             reduceMotion={reduceMotion}
             onSelectSleep={audio.setSleepTimer}
-            onSelectTheme={(playerTheme) => updateSettings({ playerTheme })}
-            onSelectArtworkStyle={(artworkStyle) => updateSettings({ artworkStyle })}
-            onToggleDaylightMood={(daylightMood) => updateSettings({ daylightMood })}
-            onToggleHideShort={(hideShortClips) => updateSettings({ hideShortClips })}
-            onToggleAutoReconnect={(next) => updateSettings({ autoReconnect: next })}
+            onSelectTheme={handleSelectTheme}
+            onSelectArtworkStyle={handleSelectArtworkStyle}
+            onToggleDaylightMood={handleToggleDaylightMood}
+            onToggleHideShort={handleSetHideShort}
+            onToggleAutoReconnect={handleToggleAutoReconnect}
             onClearCache={handleClearCache}
             onClearRecents={handleClearRecents}
             onClearFavorites={handleClearFavorites}
-            onRescanMusic={() => {
-              setActiveTab('music');
-              void rescanMusic();
-            }}
+            onRescanMusic={handleRescanAndSwitch}
             onExportBackup={handleExportBackup}
             onRestoreBackup={handleRestoreBackup}
           />
@@ -610,7 +731,7 @@ function RudraAppContent() {
           accent={activeTheme.accent}
           liveNowPlaying={audio.liveNowPlaying}
           reduceMotion={reduceMotion}
-          onExpand={() => setNowPlayingOpen(true)}
+          onExpand={handleOpenNowPlaying}
           onTogglePlay={audio.togglePlayPause}
           onNext={audio.nextTrack}
           onPrev={audio.prevTrack}
@@ -648,32 +769,22 @@ function RudraAppContent() {
         liveNowPlaying={audio.liveNowPlaying}
         playlists={playlists}
         reduceMotion={reduceMotion}
-        onClose={() => setNowPlayingOpen(false)}
+        onClose={handleCloseNowPlaying}
         onTogglePlay={audio.togglePlayPause}
         onPrev={audio.prevTrack}
         onNext={audio.nextTrack}
         onSeek={audio.seekTo}
-        onToggleFavorite={() => {
-          if (audio.currentItem) handleToggleFavorite(audio.currentItem);
-        }}
-        onToggleShuffle={() => updateSettings({ shuffleEnabled: !settings.shuffleEnabled })}
-        onCycleRepeat={() =>
-          updateSettings({
-            repeatMode:
-              settings.repeatMode === 'off'
-                ? 'all'
-                : settings.repeatMode === 'all'
-                  ? 'one'
-                  : 'off',
-          })
-        }
-        onChangeArtworkStyle={(artworkStyle) => updateSettings({ artworkStyle })}
+        onToggleFavorite={handleToggleCurrentFavorite}
+        onToggleShuffle={handleToggleShuffle}
+        onCycleRepeat={handleCycleRepeat}
+        onChangeArtworkStyle={handleSelectArtworkStyle}
         onSelectSleep={audio.setSleepTimer}
         onSetVolume={audio.setVolume}
         onToggleMute={audio.toggleMute}
         onSetPlaybackRate={audio.setPlaybackRate}
         onAddToPlaylist={handleAddToPlaylist}
-        onOpenQueue={() => setQueueOpen(true)}
+        onShare={handleShareCurrent}
+        onOpenQueue={handleOpenQueue}
         onRetry={audio.retryCurrent}
       />
 
@@ -683,17 +794,10 @@ function RudraAppContent() {
         currentId={audio.currentItem?.id}
         accent={activeTheme.accent}
         reduceMotion={reduceMotion}
-        onClose={() => setQueueOpen(false)}
-        onSelectIndex={(idx) => {
-          audio.playIndex(idx);
-          setQueueOpen(false);
-        }}
+        onClose={handleCloseQueue}
+        onSelectIndex={handleSelectQueueIndex}
         onRemoveIndex={audio.removeFromQueue}
-        onClearQueue={() => {
-          audio.clearQueue();
-          setQueueOpen(false);
-          setNowPlayingOpen(false);
-        }}
+        onClearQueue={handleClearQueueAndClose}
       />
     </View>
   );

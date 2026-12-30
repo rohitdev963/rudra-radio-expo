@@ -26,7 +26,7 @@ interface StationRowProps {
  * Flat borderless editorial row (Apple Music / Tidal style) separated by a 0.5px
  * indented hairline divider — no boxy cards or repetitive codec badges.
  */
-export function StationRow({
+export const StationRow = React.memo(function StationRow({
   item,
   isCurrent,
   isPlaying,
@@ -133,7 +133,7 @@ export function StationRow({
       {showDivider ? <View style={styles.divider} /> : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: {

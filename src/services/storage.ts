@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppSettings, AudioItem, DEFAULT_SETTINGS, Playlist } from '../types/audio';
+import { AppSettings, AudioItem, DEFAULT_SETTINGS, Playlist, RADIO_PRESETS } from '../types/audio';
 import { isSafeArtworkUrl, isSafeLocalAudioUri, isSafePublicHttpsUrl, sanitizeDisplayText } from './security';
 import { formatStationSubtitle, formatStationTitle } from '../utils/format';
 
@@ -110,41 +110,48 @@ export async function saveImportedTracks(items: AudioItem[]): Promise<void> {
   await AsyncStorage.setItem(KEYS.imported, JSON.stringify(safe));
 }
 
+const VALID_PRESET_IDS = new Set(RADIO_PRESETS.map((p) => p.id));
+
+function sanitizePartialSettings(raw: unknown): Partial<AppSettings> {
+  if (!raw || typeof raw !== 'object') return {};
+  const parsed = raw as Record<string, unknown>;
+  const out: Partial<AppSettings> = {};
+  if (typeof parsed.autoReconnect === 'boolean') out.autoReconnect = parsed.autoReconnect;
+  if (typeof parsed.lastPreset === 'string' && VALID_PRESET_IDS.has(parsed.lastPreset)) {
+    out.lastPreset = parsed.lastPreset;
+  }
+  if (typeof parsed.shuffleEnabled === 'boolean') out.shuffleEnabled = parsed.shuffleEnabled;
+  if (parsed.repeatMode === 'all' || parsed.repeatMode === 'one' || parsed.repeatMode === 'off') {
+    out.repeatMode = parsed.repeatMode;
+  }
+  if (
+    parsed.playerTheme === 'charcoal' ||
+    parsed.playerTheme === 'aurora' ||
+    parsed.playerTheme === 'sunset' ||
+    parsed.playerTheme === 'starfield' ||
+    parsed.playerTheme === 'synth'
+  ) {
+    out.playerTheme = parsed.playerTheme;
+  }
+  if (
+    parsed.artworkStyle === 'cover' ||
+    parsed.artworkStyle === 'vinyl' ||
+    parsed.artworkStyle === 'cassette'
+  ) {
+    out.artworkStyle = parsed.artworkStyle;
+  }
+  if (typeof parsed.daylightMood === 'boolean') out.daylightMood = parsed.daylightMood;
+  if (typeof parsed.hideShortClips === 'boolean') out.hideShortClips = parsed.hideShortClips;
+  return out;
+}
+
 export async function loadSettings(): Promise<AppSettings> {
   try {
     const raw = await AsyncStorage.getItem(KEYS.settings);
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<AppSettings>;
     return {
-      autoReconnect: typeof parsed.autoReconnect === 'boolean' ? parsed.autoReconnect : DEFAULT_SETTINGS.autoReconnect,
-      lastPreset: typeof parsed.lastPreset === 'string' ? parsed.lastPreset : DEFAULT_SETTINGS.lastPreset,
-      shuffleEnabled: typeof parsed.shuffleEnabled === 'boolean' ? parsed.shuffleEnabled : DEFAULT_SETTINGS.shuffleEnabled,
-      repeatMode:
-        parsed.repeatMode === 'all' || parsed.repeatMode === 'one' || parsed.repeatMode === 'off'
-          ? parsed.repeatMode
-          : DEFAULT_SETTINGS.repeatMode,
-      playerTheme:
-        parsed.playerTheme === 'charcoal' ||
-        parsed.playerTheme === 'aurora' ||
-        parsed.playerTheme === 'sunset' ||
-        parsed.playerTheme === 'starfield' ||
-        parsed.playerTheme === 'synth'
-          ? parsed.playerTheme
-          : DEFAULT_SETTINGS.playerTheme,
-      artworkStyle:
-        parsed.artworkStyle === 'cover' ||
-        parsed.artworkStyle === 'vinyl' ||
-        parsed.artworkStyle === 'cassette'
-          ? parsed.artworkStyle
-          : DEFAULT_SETTINGS.artworkStyle,
-      daylightMood:
-        typeof parsed.daylightMood === 'boolean'
-          ? parsed.daylightMood
-          : DEFAULT_SETTINGS.daylightMood,
-      hideShortClips:
-        typeof parsed.hideShortClips === 'boolean'
-          ? parsed.hideShortClips
-          : DEFAULT_SETTINGS.hideShortClips,
+      ...DEFAULT_SETTINGS,
+      ...sanitizePartialSettings(JSON.parse(raw)),
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -253,7 +260,7 @@ export function parseBackupJson(raw: string): {
       favorites: sanitizeItems(parsed.favorites, false).filter((i) => i.isLiveRadio).slice(0, MAX_FAVORITES),
       customStations: sanitizeItems(parsed.customStations, false).filter((i) => i.isLiveRadio).slice(0, MAX_CUSTOM_STATIONS),
       playlists: sanitizePlaylists(parsed.playlists),
-      settings: parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {},
+      settings: sanitizePartialSettings(parsed.settings),
     };
   } catch {
     return null;

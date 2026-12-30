@@ -50,7 +50,9 @@ export async function fetchIcyStreamTitle(streamUrl: string): Promise<string | n
           if (total >= metaInt + 1 + firstMetaLen) {
             const metaBytes = sliceBytes(chunks, metaInt + 1, firstMetaLen);
             const rawMeta = bytesToAscii(metaBytes);
-            const match = /StreamTitle='([^']*)'/i.exec(rawMeta);
+            const match =
+              /StreamTitle='([\s\S]*?)';/i.exec(rawMeta) ??
+              /StreamTitle='([^']*)'/i.exec(rawMeta);
             if (!match || !match[1]) return null;
             const clean = sanitizeDisplayText(match[1], 110);
             return clean.length >= 2 ? clean : null;

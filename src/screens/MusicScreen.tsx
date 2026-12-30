@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -10,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { AudioItem } from '../types/audio';
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
+import { AnimatedFaceIcon } from '../components/AnimatedFaceIcon';
 import { CurvySearchBar } from '../components/CurvySearchBar';
 import { GlassPressable } from '../components/GlassPressable';
 import { StationRow } from '../components/StationRow';
@@ -36,7 +38,7 @@ interface MusicScreenProps {
   onRemoveImported: (id: string) => void;
 }
 
-export function MusicScreen({
+export const MusicScreen = React.memo(function MusicScreen({
   tracks,
   importedCount,
   hasPermission,
@@ -90,7 +92,9 @@ export function MusicScreen({
         <View>
           <Text style={styles.title}>Music</Text>
           <Text style={styles.subtitle}>
-            {tracks.length} {tracks.length === 1 ? 'track' : 'tracks'}
+            {filtered.length !== tracks.length
+              ? `${filtered.length} of ${tracks.length} tracks`
+              : `${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'}`}
             {importedCount > 0 ? ` · ${importedCount} imported` : ''}
           </Text>
         </View>
@@ -157,7 +161,11 @@ export function MusicScreen({
             />
           </View>
 
-          <View style={styles.chipRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+          >
             {([['az', 'A–Z'], ['length', 'Longest'], ['format', 'Format']] as const).map(([key, label]) => {
               const active = sortMode === key;
               return (
@@ -192,7 +200,7 @@ export function MusicScreen({
                 {hiddenShortCount > 0 ? `Hide <30s (${hiddenShortCount})` : 'Hide <30s'}
               </Text>
             </GlassPressable>
-          </View>
+          </ScrollView>
 
           <View style={styles.quickRow}>
             <GlassPressable
@@ -264,7 +272,7 @@ export function MusicScreen({
           </View>
         ) : (
           <View style={styles.centerState}>
-            <Ionicons name="musical-notes-outline" size={40} color={COLORS.inkDim} />
+            <AnimatedFaceIcon size={64} color={COLORS.inkDim} reduceMotion={reduceMotion} />
             <Text style={styles.stateTitle}>
               {filter.trim() ? 'No matching tracks' : 'No local music yet'}
             </Text>
@@ -278,7 +286,7 @@ export function MusicScreen({
       }
     />
   );
-}
+});
 
 const styles = StyleSheet.create({
   listContent: {
@@ -387,9 +395,9 @@ const styles = StyleSheet.create({
   },
   chipRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: 7,
-    marginBottom: SPACING.md,
+    paddingBottom: SPACING.md,
   },
   filterChip: {
     minHeight: 36,

@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -13,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { AudioItem, Playlist } from '../types/audio';
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
+import { AnimatedFaceIcon } from '../components/AnimatedFaceIcon';
 import { GlassPressable } from '../components/GlassPressable';
 import { SlidingSegment } from '../components/SlidingSegment';
 import { StationRow } from '../components/StationRow';
@@ -22,6 +24,7 @@ type FavSegment = 'saved' | 'recents' | 'playlists';
 interface FavoritesScreenProps {
   favorites: AudioItem[];
   recents: AudioItem[];
+  customStations?: AudioItem[];
   playlists?: Playlist[];
   quickSuggestions?: AudioItem[];
   currentId?: string;
@@ -31,6 +34,7 @@ interface FavoritesScreenProps {
   reduceMotion?: boolean;
   onPlayItem: (item: AudioItem, list: AudioItem[]) => void;
   onToggleFavorite: (item: AudioItem) => void;
+  onDeleteCustomStation?: (id: string) => void;
   onClearRecents: () => void;
   onBrowseRadio: () => void;
   onCreatePlaylist?: (name: string) => void;
@@ -38,9 +42,10 @@ interface FavoritesScreenProps {
   onRemoveFromPlaylist?: (playlistId: string, itemId: string) => void;
 }
 
-export function FavoritesScreen({
+export const FavoritesScreen = React.memo(function FavoritesScreen({
   favorites,
   recents,
+  customStations = [],
   playlists = [],
   quickSuggestions = [],
   currentId,
@@ -50,6 +55,7 @@ export function FavoritesScreen({
   reduceMotion = false,
   onPlayItem,
   onToggleFavorite,
+  onDeleteCustomStation,
   onClearRecents,
   onBrowseRadio,
   onCreatePlaylist,
@@ -61,7 +67,18 @@ export function FavoritesScreen({
   const [newOpen, setNewOpen] = useState(false);
   const [newName, setNewName] = useState('');
 
-  const favoriteIds = new Set(favorites.map((f) => f.id));
+  const favoriteIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
+  const unfavCustomStations = useMemo(
+    () => customStations.filter((c) => !favoriteIds.has(c.id)),
+    [customStations, favoriteIds]
+  );
+
+  const confirmDeleteCustom = (item: AudioItem) => {
+    Alert.alert('Delete Custom Stream', `Remove "${item.title}" from your custom streams?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => onDeleteCustomStation?.(item.id) },
+    ]);
+  };
   const activePlaylist = openPlaylistId ? playlists.find((p) => p.id === openPlaylistId) ?? null : null;
   const data =
     segment === 'saved'
@@ -239,18 +256,42 @@ export function FavoritesScreen({
           accent={accent}
           onPress={() => onPlayItem(item, data)}
           onToggleFavorite={!activePlaylist && item.isLiveRadio ? () => onToggleFavorite(item) : undefined}
-          onRemove={activePlaylist ? () => onRemoveFromPlaylist?.(activePlaylist.id, item.id) : undefined}
+          onRemove={
+            activePlaylist
+              ? () => onRemoveFromPlaylist?.(activePlaylist.id, item.id)
+              : segment === 'saved' && item.id.startsWith('custom:') && onDeleteCustomStation
+                ? () => confirmDeleteCustom(item)
+                : undefined
+          }
           reduceMotion={reduceMotion}
         />
       )}
+      ListFooterComponent={
+        segment === 'saved' && unfavCustomStations.length > 0 && onDeleteCustomStation ? (
+          <View style={styles.customFooter}>
+            <Text style={styles.customFooterLabel}>Custom streams</Text>
+            {unfavCustomStations.map((item, idx) => (
+              <StationRow
+                key={item.id}
+                item={item}
+                isCurrent={item.id === currentId}
+                isPlaying={item.id === currentId && isPlaying}
+                isFavorite={false}
+                showDivider={idx < unfavCustomStations.length - 1}
+                accent={accent}
+                onPress={() => onPlayItem(item, unfavCustomStations)}
+                onToggleFavorite={() => onToggleFavorite(item)}
+                onRemove={() => confirmDeleteCustom(item)}
+                reduceMotion={reduceMotion}
+              />
+            ))}
+          </View>
+        ) : undefined
+      }
       ListEmptyComponent={
         segment === 'playlists' && !activePlaylist && playlists.length > 0 ? undefined : (
         <View style={styles.empty}>
-          <Ionicons
-            name={segment === 'saved' ? 'heart-outline' : segment === 'playlists' ? 'albums-outline' : 'time-outline'}
-            size={40}
-            color={COLORS.inkDim}
-          />
+          <AnimatedFaceIcon size={64} color={COLORS.inkDim} reduceMotion={reduceMotion} />
           <Text style={styles.emptyTitle}>
             {segment === 'saved'
               ? 'No saved stations'
@@ -322,6 +363,12 @@ export function FavoritesScreen({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalScrim}
       >
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={() => setNewOpen(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Close new playlist dialog"
+        />
         <View style={styles.modalCard}>
           <Text style={styles.modalTitle}>New Playlist</Text>
           <TextInput
@@ -329,6 +376,9 @@ export function FavoritesScreen({
             onChangeText={setNewName}
             placeholder="e.g. Night Drive, Gym, Chill"
             placeholderTextColor={COLORS.inkDim}
+            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={submitPlaylist}
             accessibilityLabel="Playlist name"
             style={styles.modalInput}
             maxLength={48}
@@ -360,7 +410,7 @@ export function FavoritesScreen({
     </Modal>
     </>
   );
-}
+});
 
 const styles = StyleSheet.create({
   listContent: {
@@ -561,5 +611,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'flex-end',
     gap: 10,
+  },
+  customFooter: {
+    marginTop: SPACING.lg,
+  },
+  customFooterLabel: {
+    fontFamily: FONTS.heading,
+    fontSize: 12.5,
+    letterSpacing: 0.15,
+    color: COLORS.inkMuted,
+    paddingHorizontal: SPACING.lg,
+    marginBottom: 4,
   },
 });

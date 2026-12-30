@@ -219,18 +219,22 @@ export function formatStationSubtitle(
   bitrateKbps?: number
 ): string {
   const c = (country || '').trim();
-  const cLower = c.toLowerCase();
-  const tagList = (rawTags || '')
-    .split(/[,·]/)
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 2 && t.length <= 18)
-    .filter((t) => t.toLowerCase() !== cLower)
-    .slice(0, 1)
-    .map((t) => {
-      if (t.toLowerCase() === 'lofi') return 'Lo-Fi';
-      if (t.toLowerCase() === 'rnb') return 'R&B';
-      return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
-    });
+  const seen = new Set<string>();
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (c) seen.add(norm(c));
+
+  const tagList: string[] = [];
+  for (const raw of (rawTags || '').split(/[,·]/)) {
+    const t = raw.trim();
+    if (t.length < 2 || t.length > 18) continue;
+    const key = norm(t);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    if (key === 'lofi') tagList.push('Lo-Fi');
+    else if (key === 'rnb') tagList.push('R&B');
+    else tagList.push(t.charAt(0).toUpperCase() + t.slice(1).toLowerCase());
+    if (tagList.length >= 1) break;
+  }
 
   const techParts: string[] = [];
   if (bitrateKbps && bitrateKbps > 0) techParts.push(`${Math.round(bitrateKbps)}k`);

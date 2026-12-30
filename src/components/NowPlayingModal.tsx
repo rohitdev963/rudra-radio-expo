@@ -7,6 +7,7 @@ import {
   Modal,
   PanResponder,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -79,6 +80,7 @@ interface NowPlayingModalProps {
   onToggleMute?: () => void;
   onSetPlaybackRate?: (rate: number) => void;
   onAddToPlaylist?: (playlistId: string, item: AudioItem) => void;
+  onShare?: () => void;
   onOpenQueue: () => void;
   onRetry: () => void;
 }
@@ -124,6 +126,7 @@ export function NowPlayingModal({
   onToggleMute,
   onSetPlaybackRate,
   onAddToPlaylist,
+  onShare,
   onOpenQueue,
   onRetry,
 }: NowPlayingModalProps) {
@@ -245,32 +248,35 @@ export function NowPlayingModal({
         ]}
       >
         {/* Top bar (also drag-down handle) */}
-        <View style={styles.header} {...panResponder.panHandlers}>
-          <GlassPressable
-            haptic
-            scaleTo={0.9}
-            onPress={onClose}
-            style={styles.headerBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Close now playing"
-          >
-            <Ionicons name="chevron-down" size={26} color={COLORS.ink} />
-          </GlassPressable>
+        <View style={styles.headerWrap} {...panResponder.panHandlers}>
+          <View style={styles.grabHandle} />
+          <View style={styles.header}>
+            <GlassPressable
+              haptic
+              scaleTo={0.9}
+              onPress={onClose}
+              style={styles.headerBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close now playing"
+            >
+              <Ionicons name="chevron-down" size={26} color={COLORS.ink} />
+            </GlassPressable>
 
-          <Text style={styles.headerLabel}>
-            {item.isLiveRadio ? 'Radio' : 'Local Music'}
-          </Text>
+            <Text style={styles.headerLabel}>
+              {item.isLiveRadio ? 'Radio' : 'Local Music'}
+            </Text>
 
-          <GlassPressable
-            haptic
-            scaleTo={0.9}
-            onPress={onOpenQueue}
-            style={styles.headerBtn}
-            accessibilityRole="button"
-            accessibilityLabel={`Open queue, ${queueLength} items`}
-          >
-            <Ionicons name="list" size={23} color={COLORS.ink} />
-          </GlassPressable>
+            <GlassPressable
+              haptic
+              scaleTo={0.9}
+              onPress={onOpenQueue}
+              style={styles.headerBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Open queue, ${queueLength} items`}
+            >
+              <Ionicons name="list" size={23} color={COLORS.ink} />
+            </GlassPressable>
+          </View>
         </View>
 
         <ScrollView
@@ -296,9 +302,9 @@ export function NowPlayingModal({
             <SlidingSegment<ArtworkStyle>
               compact
               options={[
-                { id: 'cover', label: 'Cover', accessibilityLabel: 'Artwork style Cover' },
-                { id: 'vinyl', label: 'Vinyl', accessibilityLabel: 'Artwork style Vinyl' },
-                { id: 'cassette', label: 'Cassette', accessibilityLabel: 'Artwork style Cassette' },
+                { id: 'cover', label: 'Cover', metal: 'silver', accessibilityLabel: 'Artwork style Cover' },
+                { id: 'vinyl', label: 'Vinyl', metal: 'gold', accessibilityLabel: 'Artwork style Vinyl' },
+                { id: 'cassette', label: 'Cassette', metal: 'platinum', accessibilityLabel: 'Artwork style Cassette' },
               ]}
               value={artworkStyle}
               onChange={onChangeArtworkStyle}
@@ -317,7 +323,16 @@ export function NowPlayingModal({
                 </Text>
                 <View style={styles.subtitleRow}>
                   {item.isLiveRadio ? (
-                    <View style={[styles.liveDot, !isPlaying ? { opacity: 0.35 } : null]} />
+                    <View
+                      style={[
+                        styles.liveDot,
+                        isBuffering
+                          ? { backgroundColor: COLORS.inkMuted, opacity: 0.7 }
+                          : !isPlaying
+                            ? { opacity: 0.35 }
+                            : null,
+                      ]}
+                    />
                   ) : null}
                   <Text numberOfLines={1} style={styles.subtitle}>
                     {item.isLiveRadio && liveNowPlaying ? liveNowPlaying : item.subtitle}
@@ -330,22 +345,36 @@ export function NowPlayingModal({
                 ) : null}
               </View>
 
-              {item.isLiveRadio ? (
-                <GlassPressable
-                  haptic
-                  scaleTo={0.86}
-                  onPress={onToggleFavorite}
-                  style={styles.heartBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={isFavorite ? 'Remove from library' : 'Save to library'}
-                >
-                  <Ionicons
-                    name={isFavorite ? 'heart' : 'heart-outline'}
-                    size={24}
-                    color={isFavorite ? COLORS.liveCoral : COLORS.inkMuted}
-                  />
-                </GlassPressable>
-              ) : null}
+              <View style={styles.titleActions}>
+                {onShare ? (
+                  <GlassPressable
+                    haptic
+                    scaleTo={0.86}
+                    onPress={onShare}
+                    style={styles.heartBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={item.isLiveRadio ? 'Share station' : 'Share track info'}
+                  >
+                    <Ionicons name="share-outline" size={20} color={COLORS.inkMuted} />
+                  </GlassPressable>
+                ) : null}
+                {item.isLiveRadio ? (
+                  <GlassPressable
+                    haptic
+                    scaleTo={0.86}
+                    onPress={onToggleFavorite}
+                    style={styles.heartBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={isFavorite ? 'Remove from library' : 'Save to library'}
+                  >
+                    <Ionicons
+                      name={isFavorite ? 'heart' : 'heart-outline'}
+                      size={24}
+                      color={isFavorite ? COLORS.liveCoral : COLORS.inkMuted}
+                    />
+                  </GlassPressable>
+                ) : null}
+              </View>
             </View>
 
             {errorMessage ? (
@@ -611,6 +640,12 @@ export function NowPlayingModal({
               behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
               style={styles.plScrim}
             >
+              <Pressable
+                style={StyleSheet.absoluteFill}
+                onPress={() => setPlOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close playlist picker"
+              />
               <View style={styles.plCard}>
                 <Text style={styles.plTitle}>Add to Playlist</Text>
                 {playlists.length === 0 ? (
@@ -684,11 +719,21 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 14,
   },
+  headerWrap: {
+    marginBottom: 8,
+  },
+  grabHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    alignSelf: 'center',
+    marginBottom: 4,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
   },
   headerBtn: {
     width: 44,
@@ -764,10 +809,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: COLORS.inkMuted,
   },
+  titleActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 0,
+  },
   heartBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.06)',

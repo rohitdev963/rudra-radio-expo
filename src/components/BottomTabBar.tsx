@@ -38,7 +38,7 @@ const BAR_PAD = 6;
  * Floating dark specular glass tab bar with a damped travelling pill lens
  * (inspired by liquid-glass GlassTabBar — zero backdrop blur overhead on Android).
  */
-export function BottomTabBar({
+export const BottomTabBar = React.memo(function BottomTabBar({
   activeTab,
   onSelect,
   favoritesCount,
@@ -160,7 +160,7 @@ export function BottomTabBar({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   outer: {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -7,6 +7,7 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -25,6 +26,8 @@ import {
   SPACING,
 } from '../theme/tokens';
 import { isSafeArtworkUrl, isSafePublicHttpsUrl } from '../services/security';
+import { AmpPlayButton } from '../components/AmpPlayButton';
+import { AnimatedFaceIcon } from '../components/AnimatedFaceIcon';
 import { CurvySearchBar } from '../components/CurvySearchBar';
 import { GlassPressable } from '../components/GlassPressable';
 import { StationArtwork } from '../components/StationArtwork';
@@ -55,7 +58,7 @@ interface RadioScreenProps {
   onSurpriseMe: () => void;
 }
 
-export function RadioScreen({
+export const RadioScreen = React.memo(function RadioScreen({
   presetsActiveId,
   stations,
   recents = [],
@@ -83,6 +86,8 @@ export function RadioScreen({
   const [customName, setCustomName] = useState('');
   const [customUrl, setCustomUrl] = useState('');
   const [customTag, setCustomTag] = useState('');
+  const urlInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const tagInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const submitCustomStation = () => {
     const name = customName.trim();
@@ -190,17 +195,16 @@ export function RadioScreen({
               <Text numberOfLines={1} style={styles.spotlightSub}>
                 {`${activePresetLabel} · ${featured.subtitle}`}
               </Text>
-              <View style={[styles.spotlightPlayPill, { backgroundColor: accent }]}>
-                <Ionicons
-                  name={currentId === featured.id && isPlaying ? 'pause' : 'play'}
-                  size={14}
-                  color={COLORS.obsidian}
-                  style={currentId === featured.id && isPlaying ? undefined : { marginLeft: 1 }}
-                />
-                <Text style={styles.spotlightPlayText}>
-                  {currentId === featured.id && isPlaying ? 'Playing' : 'Play'}
-                </Text>
-              </View>
+              <AmpPlayButton
+                isPlaying={currentId === featured.id && isPlaying}
+                reduceMotion={reduceMotion}
+                onPress={() => onPlayStation(featured, stations)}
+                accessibilityLabel={
+                  currentId === featured.id && isPlaying
+                    ? `${featured.title} is playing`
+                    : `Play featured station ${featured.title}`
+                }
+              />
             </View>
 
             <StationArtwork
@@ -362,7 +366,7 @@ export function RadioScreen({
           </View>
         ) : !errorMessage ? (
           <View style={styles.centerState}>
-            <Ionicons name="radio-outline" size={38} color={COLORS.inkDim} />
+            <AnimatedFaceIcon size={64} color={COLORS.inkDim} reduceMotion={reduceMotion} />
             <Text style={styles.stateTitle}>
               {isSearching ? 'No matching stations' : 'No stations available'}
             </Text>
@@ -381,6 +385,12 @@ export function RadioScreen({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalScrim}
       >
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={() => setAddOpen(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Close add custom stream dialog"
+        />
         <View style={styles.modalCard}>
           <Text style={styles.modalTitle}>Add Custom Stream</Text>
           <Text style={styles.modalHint}>
@@ -391,10 +401,15 @@ export function RadioScreen({
             onChangeText={setCustomName}
             placeholder="Station name"
             placeholderTextColor={COLORS.inkDim}
+            autoFocus
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => urlInputRef.current?.focus()}
             accessibilityLabel="Custom station name"
             style={styles.modalInput}
           />
           <TextInput
+            ref={urlInputRef}
             value={customUrl}
             onChangeText={setCustomUrl}
             placeholder="https://stream.example.com/live.mp3"
@@ -402,14 +417,20 @@ export function RadioScreen({
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => tagInputRef.current?.focus()}
             accessibilityLabel="Custom stream HTTPS URL"
             style={styles.modalInput}
           />
           <TextInput
+            ref={tagInputRef}
             value={customTag}
             onChangeText={setCustomTag}
             placeholder="Genre or city (optional)"
             placeholderTextColor={COLORS.inkDim}
+            returnKeyType="done"
+            onSubmitEditing={submitCustomStation}
             accessibilityLabel="Custom station genre or city"
             style={styles.modalInput}
           />
@@ -440,7 +461,7 @@ export function RadioScreen({
     </Modal>
     </>
   );
-}
+});
 
 const styles = StyleSheet.create({
   listContent: {
@@ -616,21 +637,6 @@ const styles = StyleSheet.create({
     color: COLORS.inkMuted,
     marginTop: 4,
     marginBottom: 12,
-  },
-  spotlightPlayPill: {
-    flexDirection: 'row',
-    alignSelf: 'flex-start',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 40,
-    paddingHorizontal: 18,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.primary,
-  },
-  spotlightPlayText: {
-    fontFamily: FONTS.heading,
-    fontSize: 13.5,
-    color: COLORS.obsidian,
   },
   presetsRow: {
     paddingHorizontal: SPACING.lg,
