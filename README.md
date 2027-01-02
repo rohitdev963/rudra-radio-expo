@@ -11,7 +11,10 @@ Designed to install cleanly alongside `com.rudra.radio` (Rudra Radio Compose / J
 - **Live ICY Metadata on Lockscreen & Bluetooth:** Updates `updateLockScreenMetadata` in sync with live `StreamTitle` (apostrophe-safe parsing & leading track-number stripping), plus `Play Next` / `Add to Queue` long-press menu and `End of Track` sleep option.
 - **Playback, Library & Backup Polish:** Seamless vinyl/cassette pause-resume rotation and `Cover → Vinyl` reconciliation fix (`ArtworkStage.tsx`), Spotlight `AmpPlayButton` real Play/Pause toggle, dynamic Music format filter chips + total duration, `Library` quick search & playlist rename/shuffle, 1-tap `.json` restore (`expo-document-picker`, 500 KB cap), `Touch Haptics` setting, and `React.memo` optimization.
 
-## Previous Highlights (v1.2.0)
+## Previous Highlights
+- **v1.2.1 (`versionCode=6`):** Braun pocket radio icon, specular glass lens tab bar, 6 playback/UI bug fixes, `React.memo` perf optimization, and 5 MIT-credited Uiverse native controls (`SlidingSegment`, `PixelCoinSwitch`, `AmpPlayButton`, `AnimatedFaceIcon`, `RotaryWheelSelector`).
+
+### v1.2.0
 - **Flagship 3D Adaptive App Icon & Matching Splash:** New full-bleed `1024×1024` **Cream Cassette-Radio** icon (`assets/images/icon.png`) with safe-zone-padded Android adaptive layers (`adaptive-icon-foreground.png` + `adaptive-icon-background.png`) designed as the matching sibling to Rudra Retro's icon.
 - **5 Animated Player Themes & Day/Night Sky Mood:** `Charcoal`, `Aurora`, `Sunset Vinyl`, `Starfield`, and `Synth Grid` with smooth feathered `expo-linear-gradient` ambient washes (`PlayerBackdrop.tsx`) and animated **Day/Night Sky Mood** switch (`DayNightSwitch.tsx`).
 - **Switchable Now Playing Stage (`Cover` | `Vinyl` | `Cassette`):** Interactive spinning vinyl turntable with animated brushed-metal **tonearm** & gimbal, retro twin-reel cassette deck, or clean cover art (`ArtworkStage.tsx`), plus swipe-down dismiss and pulsing live hairline.
@@ -58,6 +61,7 @@ node -e "import('./src/services/security.ts').then(m => console.log(m.isSafePubl
 3. Output APK: `output/Rudra-Radio-Music-1.2.2-release.apk` (+ `.sha256`).
 
 ## Credits & Licenses
+- Project License: [MIT License](LICENSE) — third-party assets and adapted components retain their respective licenses below.
 - Directory: [Radio-Browser](https://www.radio-browser.info/)
 - Fonts: Plus Jakarta Sans, Outfit, JetBrains Mono (SIL OFL 1.1) — see `assets/licenses/`
 - 3D Artwork: [3dicons](https://github.com/realvjy/3dicons) by Vijay Verma (CC0 1.0 Universal) — see `assets/licenses/3dicons/`
