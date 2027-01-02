@@ -19,6 +19,7 @@ import {
 import { COLORS, FONTS, getThemeConfig, PLAYER_THEMES, RADIUS, SPACING } from '../theme/tokens';
 import { isSafeLocalAudioUri } from '../services/security';
 import { DayNightSwitch } from '../components/DayNightSwitch';
+import { EqualizerPanel } from '../components/EqualizerPanel';
 import { GlassAccordion } from '../components/GlassAccordion';
 import { GlassDialog } from '../components/GlassDialog';
 import { GlassPressable } from '../components/GlassPressable';
@@ -94,10 +95,12 @@ export const SettingsScreen = React.memo(function SettingsScreen({
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     appearance: true,
     sleep: true,
+    equalizer: false,
     playback: false,
     storage: false,
     about: false,
   });
+  const [eqSummary, setEqSummary] = useState('OFF · Hardware DSP');
 
   const toggleSection = (key: string) => {
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -300,6 +303,25 @@ export const SettingsScreen = React.memo(function SettingsScreen({
         </View>
       </GlassAccordion>
 
+      {/* Equalizer & Bass Boost (native Android hardware DSP) */}
+      <GlassAccordion
+        title="Equalizer & bass"
+        summary={eqSummary}
+        icon="pulse-outline"
+        accent={accent}
+        expanded={Boolean(openSections.equalizer)}
+        reduceMotion={reduceMotion}
+        onToggle={() => toggleSection('equalizer')}
+      >
+        <EqualizerPanel
+          accent={accent}
+          reduceMotion={reduceMotion}
+          onStateChange={(enabled, label) => {
+            setEqSummary(enabled ? `ON · ${label}` : `OFF · ${label}`);
+          }}
+        />
+      </GlassAccordion>
+
       {/* Playback */}
       <GlassAccordion
         title="Playback"
@@ -360,6 +382,18 @@ export const SettingsScreen = React.memo(function SettingsScreen({
             accessibilityLabel="Toggle touch haptic feedback"
             reduceMotion={reduceMotion}
           />
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.infoRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Widgets &amp; Quick Tile</Text>
+            <Text style={styles.rowDesc}>
+              Add the 4×2 Vinyl Player or 4×1 Compact Bar on your home screen, or add the Rudra Radio Quick Settings tile.
+            </Text>
+          </View>
+          <Ionicons name="grid-outline" size={19} color={COLORS.inkMuted} />
         </View>
 
         <View style={styles.divider} />
@@ -556,7 +590,7 @@ export const SettingsScreen = React.memo(function SettingsScreen({
       {/* About */}
       <GlassAccordion
         title="About"
-        summary="Rudra Radio & Music · 1.2.2"
+        summary="Rudra Radio & Music · 1.3.0"
         icon="information-circle-outline"
         accent={accent}
         expanded={Boolean(openSections.about)}
@@ -565,7 +599,7 @@ export const SettingsScreen = React.memo(function SettingsScreen({
       >
         <View style={styles.actionRow}>
           <Text style={styles.actionText}>Rudra Radio &amp; Music</Text>
-          <Text style={styles.valueMuted}>1.2.2</Text>
+          <Text style={styles.valueMuted}>1.3.0</Text>
         </View>
         <View style={styles.divider} />
         <Text style={styles.creditLine}>

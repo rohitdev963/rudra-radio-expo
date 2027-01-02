@@ -90,6 +90,15 @@ export const PLAYER_THEMES = [
     nightBg: '#0C0814',
     dayBg: '#273158',
   },
+  {
+    id: 'matrix',
+    label: 'Matrix',
+    accent: '#00E85A',
+    glowA: 'rgba(0, 232, 90, 0.16)',
+    glowB: 'rgba(0, 128, 52, 0.18)',
+    nightBg: '#060A07',
+    dayBg: '#0E2417',
+  },
 ] as const;
 
 export function getThemeConfig(id?: string) {

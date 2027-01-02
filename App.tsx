@@ -26,6 +26,11 @@ import {
   loadPersistedRadioPreset,
   searchRadioStations,
 } from './src/services/radioBrowser';
+import {
+  consumePendingNativeAction,
+  subscribeNativeActions,
+  syncNativePlaybackState,
+} from './src/services/nativeSuite';
 import { setHapticsEnabled } from './src/utils/haptics';
 import {
   checkAudioPermission,
@@ -60,6 +65,7 @@ import {
 } from './src/services/storage';
 import { useAudioController } from './src/hooks/useAudioController';
 import { BottomTabBar } from './src/components/BottomTabBar';
+import { GlassMenu, GlassMenuEntry } from './src/components/GlassMenu';
 import { GlassSweep } from './src/components/GlassSweep';
 import { GlassToast, GlassToastData } from './src/components/GlassToast';
 import { MiniPlayer } from './src/components/MiniPlayer';
@@ -86,6 +92,7 @@ function RudraAppContent() {
   const [activeTab, setActiveTab] = useState<TabId>('radio');
   const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [menuItem, setMenuItem] = useState<AudioItem | null>(null);
 
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [favorites, setFavorites] = useState<AudioItem[]>([]);
@@ -340,6 +347,10 @@ function RudraAppContent() {
   // Android hardware BackHandler navigation stack
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (menuItem) {
+        setMenuItem(null);
+        return true;
+      }
       if (queueOpen) {
         setQueueOpen(false);
         return true;
@@ -355,7 +366,7 @@ function RudraAppContent() {
       return false;
     });
     return () => sub.remove();
-  }, [activeTab, nowPlayingOpen, queueOpen]);
+  }, [activeTab, menuItem, nowPlayingOpen, queueOpen]);
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => {
@@ -736,44 +747,9 @@ function RudraAppContent() {
     },
     [updateSettings]
   );
-  const handleQueueMenu = useCallback(
-    (item: AudioItem) => {
-      Alert.alert(item.title, item.subtitle, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Play Next',
-          onPress: () => {
-            if (audio.playNext(item)) {
-              showToast({
-                title: 'Playing next',
-                description: item.title,
-                icon: 'play-forward-circle',
-                tone: 'accent',
-              });
-            } else {
-              Alert.alert('Blocked', 'Cannot queue an unsafe audio source.');
-            }
-          },
-        },
-        {
-          text: 'Add to Queue',
-          onPress: () => {
-            if (audio.addToQueue(item)) {
-              showToast({
-                title: 'Added to queue',
-                description: item.title,
-                icon: 'list-circle',
-                tone: 'accent',
-              });
-            } else {
-              Alert.alert('Blocked', 'Cannot queue an unsafe audio source.');
-            }
-          },
-        },
-      ]);
-    },
-    [audio, showToast]
-  );
+  const handleQueueMenu = useCallback((item: AudioItem) => {
+    setMenuItem(item);
+  }, []);
   const handleRescanAndSwitch = useCallback(() => {
     setActiveTab('music');
     void rescanMusic();
@@ -871,6 +847,108 @@ function RudraAppContent() {
     });
   }, [showToast]);
 
+  const contextMenuItems = useMemo<GlassMenuEntry[]>(() => {
+    if (!menuItem) return [];
+    const isFav = favoriteIds.has(menuItem.id);
+    const isCustom = menuItem.id.startsWith('custom:');
+    const entries: GlassMenuEntry[] = [
+      {
+        id: 'play-next',
+        label: 'Play Next',
+        icon: 'play-forward-outline',
+        onPress: () => {
+          if (audio.playNext(menuItem)) {
+            showToast({
+              title: 'Playing next',
+              description: menuItem.title,
+              icon: 'play-forward-circle',
+              tone: 'accent',
+            });
+          } else {
+            Alert.alert('Blocked', 'Cannot queue an unsafe audio source.');
+          }
+        },
+      },
+      {
+        id: 'add-queue',
+        label: 'Add to Queue',
+        icon: 'list-outline',
+        onPress: () => {
+          if (audio.addToQueue(menuItem)) {
+            showToast({
+              title: 'Added to queue',
+              description: menuItem.title,
+              icon: 'list-circle',
+              tone: 'accent',
+            });
+          } else {
+            Alert.alert('Blocked', 'Cannot queue an unsafe audio source.');
+          }
+        },
+      },
+    ];
+
+    if (menuItem.isLiveRadio) {
+      entries.push({
+        id: 'fav',
+        label: isFav ? 'Remove from Library' : 'Save to Library',
+        icon: isFav ? 'heart' : 'heart-outline',
+        onPress: () => handleToggleFavorite(menuItem),
+      });
+    }
+
+    entries.push({
+      id: 'playlist',
+      label: 'Add to Playlist',
+      icon: 'albums-outline',
+      emptySubText: 'Create a playlist in Library → Lists first.',
+      subItems: playlists.map((pl) => ({
+        id: pl.id,
+        label: pl.name,
+        subtitle: `${pl.items.length}`,
+        icon: 'musical-notes-outline',
+        onPress: () => handleAddToPlaylist(pl.id, menuItem),
+      })),
+    });
+
+    entries.push({
+      id: 'share',
+      label: 'Share',
+      icon: 'share-outline',
+      onPress: () => handleShareItem(menuItem),
+    });
+
+    if (isCustom) {
+      entries.push('separator');
+      entries.push({
+        id: 'delete-custom',
+        label: 'Delete Custom Stream',
+        icon: 'trash-outline',
+        destructive: true,
+        onPress: () => {
+          handleDeleteCustomStation(menuItem.id);
+          showToast({
+            title: 'Custom stream removed',
+            description: menuItem.title,
+            icon: 'trash-outline',
+          });
+        },
+      });
+    }
+
+    return entries;
+  }, [
+    audio,
+    favoriteIds,
+    handleAddToPlaylist,
+    handleDeleteCustomStation,
+    handleShareItem,
+    handleToggleFavorite,
+    menuItem,
+    playlists,
+    showToast,
+  ]);
+
   const handleRemoveFromPlaylist = useCallback((playlistId: string, itemId: string) => {
     setPlaylists((prev) => {
       const next = prev.map((p) =>
@@ -913,6 +991,55 @@ function RudraAppContent() {
 
   const listBottomPadding = audio.currentItem ? 24 : 20;
   const activeTheme = getThemeConfig(settings.playerTheme);
+  const progressBucket = audio.currentItem?.isLiveRadio
+    ? 100
+    : audio.durationSec > 0
+      ? Math.min(100, Math.max(0, Math.round((audio.positionSec / audio.durationSec) * 20) * 5))
+      : 0;
+
+  // Keep Android home-screen widgets, Quick Settings tile, and hardware EQ attached
+  useEffect(() => {
+    const cur = audio.currentItem;
+    syncNativePlaybackState({
+      title: cur?.title ?? 'Rudra Radio & Music',
+      subtitle: cur
+        ? cur.isLiveRadio && audio.liveNowPlaying
+          ? audio.liveNowPlaying
+          : cur.subtitle
+        : 'Tap to tune live FM or music',
+      isPlaying: audio.isPlaying,
+      isLiveRadio: cur?.isLiveRadio ?? true,
+      accent: activeTheme.accent,
+      artworkUrl: cur?.artworkUrl,
+      progressPct: progressBucket,
+      hasTrack: Boolean(cur),
+    });
+  }, [
+    activeTheme.accent,
+    audio.currentItem,
+    audio.isPlaying,
+    audio.liveNowPlaying,
+    progressBucket,
+  ]);
+
+  // Handle transport commands fired from home-screen widgets or Quick Settings tile
+  useEffect(() => {
+    const dispatchNative = (action: 'toggle' | 'next' | 'prev') => {
+      if (action === 'toggle') {
+        audio.togglePlayPause();
+      } else if (action === 'next') {
+        audio.nextTrack();
+      } else if (action === 'prev') {
+        audio.prevTrack();
+      }
+    };
+    const unsub = subscribeNativeActions(dispatchNative);
+    if (ready) {
+      const pending = consumePendingNativeAction();
+      if (pending) dispatchNative(pending);
+    }
+    return unsub;
+  }, [audio.nextTrack, audio.prevTrack, audio.togglePlayPause, ready]);
 
   return (
     <View style={styles.root}>
@@ -1101,6 +1228,8 @@ function RudraAppContent() {
         onToggleShuffle={handleToggleShuffle}
         onCycleRepeat={handleCycleRepeat}
         onChangeArtworkStyle={handleSelectArtworkStyle}
+        onChangeTheme={handleSelectTheme}
+        onToggleDaylightMood={handleToggleDaylightMood}
         onSelectSleep={audio.setSleepTimer}
         onToggleStopAfterTrack={audio.setStopAfterTrack}
         onSetVolume={audio.setVolume}
@@ -1124,6 +1253,16 @@ function RudraAppContent() {
         onRemoveIndex={audio.removeFromQueue}
         onMoveIndex={audio.moveInQueue}
         onClearQueue={handleClearQueueAndClose}
+      />
+
+      <GlassMenu
+        visible={Boolean(menuItem)}
+        title={menuItem?.title}
+        subtitle={menuItem?.subtitle}
+        items={contextMenuItems}
+        accent={activeTheme.accent}
+        reduceMotion={reduceMotion}
+        onClose={() => setMenuItem(null)}
       />
 
       <GlassSweep

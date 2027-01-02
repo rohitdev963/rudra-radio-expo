@@ -4,7 +4,7 @@ export type RepeatMode = 'off' | 'all' | 'one';
 
 export type SleepPreset = 0 | 15 | 30 | 45 | 60;
 
-export type PlayerThemeId = 'charcoal' | 'aurora' | 'sunset' | 'starfield' | 'synth';
+export type PlayerThemeId = 'charcoal' | 'aurora' | 'sunset' | 'starfield' | 'synth' | 'matrix';
 
 export type ArtworkStyle = 'cover' | 'vinyl' | 'cassette';
 

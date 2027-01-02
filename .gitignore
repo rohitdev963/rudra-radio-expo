@@ -4,8 +4,10 @@ node_modules/
 .expo-shared/
 
 # Native build artifacts
-android/
-ios/
+/android/
+/ios/
+modules/*/android/build/
+modules/*/android/.gradle/
 dist/
 web-build/
 *.tsbuildinfo

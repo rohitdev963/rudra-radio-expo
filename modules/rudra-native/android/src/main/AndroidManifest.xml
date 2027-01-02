@@ -1,0 +1,52 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- 4x2 Vinyl Card Home-Screen Widget (inspired by Uiverse pretty-panther-5 by hoshikawamaki, MIT) -->
+    <receiver
+      android:name=".RudraVinylWidgetProvider"
+      android:exported="true"
+      android:label="@string/rudra_widget_vinyl_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/rudra_vinyl_widget_info" />
+    </receiver>
+
+    <!-- 4x1 Compact Floating Bar Home-Screen Widget -->
+    <receiver
+      android:name=".RudraCompactWidgetProvider"
+      android:exported="true"
+      android:label="@string/rudra_widget_compact_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/rudra_compact_widget_info" />
+    </receiver>
+
+    <!-- Widget & Quick Settings transport action receiver (not exported to third-party apps) -->
+    <receiver
+      android:name=".RudraActionReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="com.rudra.radio.expo.action.WIDGET_TOGGLE" />
+        <action android:name="com.rudra.radio.expo.action.WIDGET_NEXT" />
+        <action android:name="com.rudra.radio.expo.action.WIDGET_PREV" />
+      </intent-filter>
+    </receiver>
+
+    <!-- Quick Settings Tile (Android 7.0+ / API 24+) -->
+    <service
+      android:name=".RudraTileService"
+      android:exported="true"
+      android:icon="@drawable/rudra_qs_radio"
+      android:label="@string/rudra_tile_label"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

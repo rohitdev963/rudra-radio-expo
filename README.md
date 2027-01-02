@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/rohitdev963/rudra-radio-expo/releases/latest">
-    <img alt="Latest Release" src="https://img.shields.io/badge/Download-v1.2.2%20APK-FF6A4A?style=flat-square&labelColor=0B0E16" />
+    <img alt="Latest Release" src="https://img.shields.io/badge/Download-v1.3.0%20APK-FF6A4A?style=flat-square&labelColor=0B0E16" />
   </a>
   <img alt="Expo" src="https://img.shields.io/badge/Expo-SDK%2058-9EC5FF?style=flat-square&labelColor=0B0E16" />
   <img alt="React Native" src="https://img.shields.io/badge/React%20Native-0.88.2-38BDF8?style=flat-square&labelColor=0B0E16" />
@@ -48,16 +48,32 @@
   <img src="docs/screenshots/library.png" width="188" alt="Library with Saved Stations, Playlists & Quick-Add Chips" />
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/theme-ring.png" width="188" alt="Radial Theme Ring — 6-Node Live Hexagon Theme Orb" />
+  &nbsp;
+  <img src="docs/screenshots/matrix.png" width="188" alt="Matrix Animated Theme with Native Digital Rain" />
+  &nbsp;
+  <img src="docs/screenshots/glass-menu.png" width="188" alt="Liquid Glass Long-Press Context Menu with Playlist Submenu" />
+  &nbsp;
+  <img src="docs/screenshots/equalizer.png" width="188" alt="5-Band Hardware Equalizer & Bass Boost" />
+</p>
+
 ---
 
-## What's New in v1.2.2
-- **Liquid Glass Vinyl-Radio Icon & Specular Glass UI:** Deep obsidian `#0B0E16` adaptive vinyl-radio icon with coral tuning arc, ice-blue glass refraction, Android 13+ monochrome vector silhouette, travelling glass lens tab bar (`BottomTabBar.tsx`), and 15 MIT-credited Liquid Glass motion/control ports (`GlassToast`, `GlassVolumeSlider`, `GlassCounter`, `GlassSweep`, `GlassSlideToConfirm`, `GlassAccordion`, `GlassMarqueeBadge`, `GlassButtonGroup`, `GlassDialog`, `GlassActionButton`, droplet search clear, flick-inertia sleep wheel, snap strip, and drag-stretch tab bar).
-- **Now Playing Stage & Tactile Controls:** Square LP album sleeve slide-out in Vinyl mode with brushing tonearm (`Cover → Vinyl` reconciliation fix in `ArtworkStage.tsx`), geometric spring-morphing `MorphPlayPause` button inside a rotating halo ring, horizontal artwork swipe skip with tilt + haptics, Braun Quick-Dial `[1–5]` presets bar, softened Starfield dots, and clean marquee clipping over blurred artwork.
-- **Persistent Preset Cache & Smarter Discovery:** Instant cold-start preset loading from AsyncStorage with offline fallback, HTTPS-only `Global Top` query, normalized `streamUrl` deduplication, `name` + `tag` merged search (`radioBrowser.ts`), stream health tracking with warning indicators, and `CUSTOM` pill tags.
-- **Live ICY Metadata on Lockscreen & Bluetooth:** Updates `updateLockScreenMetadata` in sync with live `StreamTitle` (apostrophe-safe parsing & leading track-number stripping), plus `Play Next` / `Add to Queue` long-press menu and `End of Track` sleep option.
-- **Playback, Library & Backup Polish:** Seamless vinyl/cassette pause-resume rotation, Spotlight `AmpPlayButton` real Play/Pause toggle, dynamic Music format filter chips + total duration, `Library` quick search & playlist rename/shuffle, 1-tap `.json` restore (`expo-document-picker`, 500 KB cap), `Touch Haptics` setting, and `React.memo` optimization.
+## What's New in v1.3.0
+- **Native Android Suite (`modules/rudra-native/`, auto-linked Expo module):**
+  - **`4×2` Vinyl Player Home-Screen Widget** *(visually inspired by `pretty-panther-5`, MIT)*: HTTPS-only SSRF-guarded circular vinyl disc artwork with concentric grooves & spindle hole, Title/Live ICY subtitle, accent progress bar, and 1-tap `Prev | Play/Pause | Next`.
+  - **`4×1` Compact Bar Widget:** Floating MiniPlayer-style bar with circular disc thumbnail, `Play/Pause | Next`, and progress hairline.
+  - **Quick Settings Tile (`TileService`, API 24+):** Notification-shade `Rudra Radio` tile with live active state, station subtitle, and 1-tap Play/Pause.
+  - **Real 5-Band Hardware Equalizer & Bass Boost (`EqualizerPanel.tsx`):** Attaches Android `Equalizer` + `BassBoost` to `expo-audio`'s live `ExoPlayer.audioSessionId`, with 6 Hi-Fi presets (`Flat`, `Bass`, `Vocal`, `Night`, `Rock`, `Lo-Fi`), zero-detent bi-polar vertical sliders, and `0–100%` Bass Boost.
+- **Tactile UI & Theme Upgrades:**
+  - **`RadialThemeRing` (`NowPlayingModal.tsx`):** In-player 6-node hexagon live Theme Orb + `Day/Night` toggle + live `<GlassSweep>` wave painted over Now Playing.
+  - **`Matrix` 6th Animated Theme (`MatrixRain.tsx`):** 12 subtle battery-safe native-driver katakana/hex columns with luminance trails and background auto-pause.
+  - **`QuickDialDock` (`RadioScreen.tsx`):** macOS-style spring-pop `[1–5]` presets bar with Android `measureInWindow` drag-to-scrub and floating live station-name tooltip pill.
+  - **`GlassMenu` (`App.tsx`):** Unified Liquid Glass long-press context menu replacing stock `Alert.alert` across Radio, Music, and Library (inline `Add to Playlist ▸` submenu, Save/Remove, Share, destructive `Delete Custom Stream`).
 
 ## Previous Highlights
+- **v1.2.2 (`versionCode=7`):** Liquid Glass Vinyl-Radio icon, 15 MIT-credited Liquid Glass ports, LP vinyl sleeve slide-out + `Cover → Vinyl` reconciliation fix, `MorphPlayPause` halo ring, persistent preset cache, lockscreen ICY sync, dynamic Music formats, Library quick search & playlist CRUD, and 1-tap `.json` restore.
 - **v1.2.1 (`versionCode=6`):** Braun pocket radio icon, specular glass lens tab bar, 6 playback/UI bug fixes, `React.memo` perf optimization, and 5 MIT-credited Uiverse native controls (`SlidingSegment`, `PixelCoinSwitch`, `AmpPlayButton`, `AnimatedFaceIcon`, `RotaryWheelSelector`).
 - **v1.2.0:** 5 animated player themes (`Charcoal`, `Aurora`, `Sunset Vinyl`, `Starfield`, `Synth Grid`), Day/Night Sky Mood switch, switchable `Cover | Vinyl | Cassette` stage, HTTPS-only live ICY reader, mixed playlists CRUD, JSON backup/restore, and Android 16 edge-to-edge polish.
 
@@ -67,11 +83,11 @@
 
 ## Install
 
-1. Download `Rudra-Radio-Music-1.2.2-release.apk` and `Rudra-Radio-Music-1.2.2-release.apk.sha256` from the [Releases](../../releases/latest) page.
+1. Download `Rudra-Radio-Music-1.3.0-release.apk` and `Rudra-Radio-Music-1.3.0-release.apk.sha256` from the [Releases](../../releases/latest) page.
 2. Verify checksum and install via ADB:
    ```bash
-   sha256sum -c Rudra-Radio-Music-1.2.2-release.apk.sha256
-   adb install -r Rudra-Radio-Music-1.2.2-release.apk
+   sha256sum -c Rudra-Radio-Music-1.3.0-release.apk.sha256
+   adb install -r Rudra-Radio-Music-1.3.0-release.apk
    ```
 
 ---
@@ -105,7 +121,7 @@ node -e "import('./src/services/security.ts').then(m => console.log(m.isSafePubl
    cd android
    .\gradlew.bat assembleRelease --no-daemon
    ```
-3. Output APK: `output/Rudra-Radio-Music-1.2.2-release.apk` (+ `.sha256`).
+3. Output APK: `output/Rudra-Radio-Music-1.3.0-release.apk` (+ `.sha256`).
 
 ---
 
@@ -122,6 +138,11 @@ node -e "import('./src/services/security.ts').then(m => console.log(m.isSafePubl
   - Amplifier play button (`AmpPlayButton.tsx`): `red-crab-98` by dexter-st (MIT)
   - Animated empty-state face (`AnimatedFaceIcon.tsx`): `new-cougar-63` by preet_7613 (MIT)
   - Rotary sleep timer wheel (`RotaryWheelSelector.tsx`): `little-wombat-0` by byllzz (MIT)
+  - Radial theme ring menu (`RadialThemeRing.tsx`): `pretty-dolphin-68` by dexter-st (MIT)
+  - Matrix digital rain theme (`MatrixRain.tsx`): `foolish-rabbit-13` by whoisyourdeadie (MIT)
+  - Quick-Dial spring-pop dock (`QuickDialDock.tsx`): `foolish-liger-76` by Mayurwaghgpr (MIT)
+  - 4×2 Vinyl Player widget layout (`modules/rudra-native/`): visually inspired by `pretty-panther-5` by hoshikawamaki (MIT)
+- **Native Android Suite (`modules/rudra-native/`):** Home-screen widgets (`4×2` Vinyl Player + `4×1` Compact Bar), Quick Settings Tile (`TileService`), and real 5-band hardware `Equalizer` + `BassBoost` attached to `expo-audio`'s live `ExoPlayer` session.
 - Morphing Play/Pause icon (`MorphPlayPause.tsx`): DevSnap-inspired geometric spring transition (native RN Views)
 - Motion laws & glass controls adapted under MIT License from [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) (Bilal Abdullah Gürşen, MIT):
-  - `GlassToast.tsx`, `GlassVolumeSlider.tsx`, `GlassCounter.tsx` (upstream Transitions.dev "Spinning counter"), `GlassSweep.tsx` (upstream glimm.dev MIT), `GlassSlideToConfirm.tsx`, `GlassAccordion.tsx`, `GlassMarqueeBadge.tsx`, `GlassButtonGroup.tsx`, `GlassDialog.tsx`, `GlassActionButton.tsx`, `CurvySearchBar.tsx` clear droplet, `RotaryWheelSelector.tsx` flick inertia, `RadioScreen.tsx` snap strip, and `BottomTabBar.tsx` drag-stretch (upstream Glass HQ / unzoid / ktiays MIT).
+  - `GlassToast.tsx`, `GlassVolumeSlider.tsx`, `GlassCounter.tsx` (upstream Transitions.dev "Spinning counter"), `GlassSweep.tsx` (upstream glimm.dev MIT), `GlassSlideToConfirm.tsx`, `GlassAccordion.tsx`, `GlassMarqueeBadge.tsx`, `GlassButtonGroup.tsx`, `GlassDialog.tsx`, `GlassMenu.tsx`, `GlassActionButton.tsx`, `CurvySearchBar.tsx` clear droplet, `RotaryWheelSelector.tsx` flick inertia, `RadioScreen.tsx` snap strip, and `BottomTabBar.tsx` drag-stretch (upstream Glass HQ / unzoid / ktiays MIT).

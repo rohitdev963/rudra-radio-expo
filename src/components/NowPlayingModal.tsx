@@ -40,10 +40,12 @@ import { GlassButtonGroup } from './GlassButtonGroup';
 import { GlassDialog } from './GlassDialog';
 import { GlassMarqueeBadge } from './GlassMarqueeBadge';
 import { GlassPressable } from './GlassPressable';
+import { GlassSweep } from './GlassSweep';
 import { GlassVolumeSlider } from './GlassVolumeSlider';
 import { MorphPlayPause } from './MorphPlayPause';
 import { PlayerBackdrop } from './PlayerBackdrop';
 import { ProgressBar } from './ProgressBar';
+import { RadialThemeRing } from './RadialThemeRing';
 import { SlidingSegment } from './SlidingSegment';
 
 interface NowPlayingModalProps {
@@ -80,6 +82,8 @@ interface NowPlayingModalProps {
   onToggleShuffle: () => void;
   onCycleRepeat: () => void;
   onChangeArtworkStyle: (style: ArtworkStyle) => void;
+  onChangeTheme?: (theme: PlayerThemeId) => void;
+  onToggleDaylightMood?: (next: boolean) => void;
   onSelectSleep: (preset: SleepPreset) => void;
   onToggleStopAfterTrack?: (next: boolean) => void;
   onSetVolume?: (vol: number) => void;
@@ -130,6 +134,8 @@ export function NowPlayingModal({
   onToggleShuffle,
   onCycleRepeat,
   onChangeArtworkStyle,
+  onChangeTheme,
+  onToggleDaylightMood,
   onSelectSleep,
   onToggleStopAfterTrack,
   onSetVolume,
@@ -143,6 +149,7 @@ export function NowPlayingModal({
 }: NowPlayingModalProps) {
   const [plOpen, setPlOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [themeRingOpen, setThemeRingOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
   const translateY = useRef(new Animated.Value(0)).current;
@@ -209,6 +216,10 @@ export function NowPlayingModal({
       }),
     [onClose, translateY]
   );
+
+  useEffect(() => {
+    if (!visible) setThemeRingOpen(false);
+  }, [visible]);
 
   useEffect(() => {
     if (!visible || !item?.isLiveRadio || !isPlaying || reduceMotion) {
@@ -321,31 +332,56 @@ export function NowPlayingModal({
         <View style={styles.headerWrap} {...panResponder.panHandlers}>
           <View style={styles.grabHandle} />
           <View style={styles.header}>
-            <GlassPressable
-              haptic
-              scaleTo={0.9}
-              onPress={onClose}
-              style={styles.headerBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Close now playing"
-            >
-              <Ionicons name="chevron-down" size={26} color={COLORS.ink} />
-            </GlassPressable>
+            <View style={styles.headerSideLeft}>
+              <GlassPressable
+                haptic
+                scaleTo={0.9}
+                onPress={onClose}
+                style={styles.headerBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close now playing"
+              >
+                <Ionicons name="chevron-down" size={26} color={COLORS.ink} />
+              </GlassPressable>
+            </View>
 
             <Text style={styles.headerLabel}>
               {item.isLiveRadio ? 'Radio' : 'Local Music'}
             </Text>
 
-            <GlassPressable
-              haptic
-              scaleTo={0.9}
-              onPress={onOpenQueue}
-              style={styles.headerBtn}
-              accessibilityRole="button"
-              accessibilityLabel={`Open queue, ${queueLength} items`}
-            >
-              <Ionicons name="list" size={23} color={COLORS.ink} />
-            </GlassPressable>
+            <View style={styles.headerSideRight}>
+              {onChangeTheme ? (
+                <GlassPressable
+                  haptic
+                  scaleTo={0.88}
+                  hitSlop={6}
+                  onPress={() => setThemeRingOpen((o) => !o)}
+                  style={[
+                    styles.themeOrbBtn,
+                    { borderColor: `${themeCfg.accent}88` },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open live theme ring menu"
+                >
+                  <Ionicons
+                    name={themeRingOpen ? 'close' : 'color-palette-outline'}
+                    size={18}
+                    color={themeCfg.accent}
+                  />
+                </GlassPressable>
+              ) : null}
+
+              <GlassPressable
+                haptic
+                scaleTo={0.9}
+                onPress={onOpenQueue}
+                style={styles.headerBtn}
+                accessibilityRole="button"
+                accessibilityLabel={`Open queue, ${queueLength} items`}
+              >
+                <Ionicons name="list" size={23} color={COLORS.ink} />
+              </GlassPressable>
+            </View>
           </View>
         </View>
 
@@ -949,6 +985,24 @@ export function NowPlayingModal({
           )}
         </ScrollView>
       </Animated.View>
+
+      {onChangeTheme ? (
+        <RadialThemeRing
+          visible={themeRingOpen}
+          activeTheme={playerTheme}
+          daylightMood={daylightMood}
+          reduceMotion={reduceMotion}
+          onSelectTheme={onChangeTheme}
+          onToggleDaylightMood={onToggleDaylightMood}
+          onClose={() => setThemeRingOpen(false)}
+        />
+      ) : null}
+
+      <GlassSweep
+        triggerKey={playerTheme}
+        color={themeCfg.accent}
+        reduceMotion={reduceMotion}
+      />
     </Animated.View>
   );
 }
@@ -990,6 +1044,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  headerSideLeft: {
+    minWidth: 84,
+    alignItems: 'flex-start',
+  },
+  headerSideRight: {
+    minWidth: 84,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 2,
+  },
+  themeOrbBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
   },
   headerBtn: {
     width: 44,

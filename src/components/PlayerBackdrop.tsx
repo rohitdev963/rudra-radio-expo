@@ -10,6 +10,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { PlayerThemeId } from '../types/audio';
 import { getThemeConfig, mixPerceptualRgba } from '../theme/tokens';
+import { MatrixRain } from './MatrixRain';
 
 interface PlayerBackdropProps {
   themeId: PlayerThemeId;
@@ -228,6 +229,15 @@ export function PlayerBackdrop({
             />
           ))}
         </View>
+      ) : null}
+
+      {/* Matrix Digital Rain (subtle, battery-safe native-driver theme layer) */}
+      {themeId === 'matrix' ? (
+        <MatrixRain
+          animate={animate && appActive}
+          reduceMotion={reduceMotion}
+          daylightMood={daylightMood}
+        />
       ) : null}
     </View>
   );

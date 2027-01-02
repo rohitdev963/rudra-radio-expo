@@ -139,7 +139,8 @@ function sanitizePartialSettings(raw: unknown): Partial<AppSettings> {
     parsed.playerTheme === 'aurora' ||
     parsed.playerTheme === 'sunset' ||
     parsed.playerTheme === 'starfield' ||
-    parsed.playerTheme === 'synth'
+    parsed.playerTheme === 'synth' ||
+    parsed.playerTheme === 'matrix'
   ) {
     out.playerTheme = parsed.playerTheme;
   }

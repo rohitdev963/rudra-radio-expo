@@ -1,0 +1,7 @@
+<resources>
+  <string name="rudra_widget_vinyl_label">Rudra Vinyl Player (4×2)</string>
+  <string name="rudra_widget_compact_label">Rudra Compact Bar (4×1)</string>
+  <string name="rudra_tile_label">Rudra Radio</string>
+  <string name="rudra_widget_desc_vinyl">Obsidian vinyl card player with live radio and music controls.</string>
+  <string name="rudra_widget_desc_compact">Compact floating control bar for live radio and local music.</string>
+</resources>

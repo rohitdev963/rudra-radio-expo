@@ -1,0 +1,114 @@
+<!--
+  Adapted visually from Uiverse.io by hoshikawamaki
+  https://uiverse.io/hoshikawamaki/pretty-panther-5
+  MIT License, Copyright (c) hoshikawamaki (Haruhi Yunona)
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/rudra_wv_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/rudra_widget_bg"
+  android:orientation="vertical"
+  android:paddingLeft="14dp"
+  android:paddingTop="12dp"
+  android:paddingRight="14dp"
+  android:paddingBottom="12dp">
+
+  <!-- Top row: circular vinyl disc + title/subtitle -->
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <ImageView
+      android:id="@+id/rudra_wv_disc"
+      android:layout_width="64dp"
+      android:layout_height="64dp"
+      android:contentDescription="Now playing vinyl disc"
+      android:scaleType="fitCenter" />
+
+    <LinearLayout
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="14dp"
+      android:layout_weight="1"
+      android:orientation="vertical">
+
+      <TextView
+        android:id="@+id/rudra_wv_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Rudra Radio &amp; Music"
+        android:textColor="#F5F5F7"
+        android:textSize="15.5sp"
+        android:textStyle="bold" />
+
+      <TextView
+        android:id="@+id/rudra_wv_subtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Tap to tune live FM or music"
+        android:textColor="#9A9AA3"
+        android:textSize="12sp" />
+    </LinearLayout>
+  </LinearLayout>
+
+  <!-- Progress / Live bar -->
+  <ProgressBar
+    android:id="@+id/rudra_wv_progress"
+    style="?android:attr/progressBarStyleHorizontal"
+    android:layout_width="match_parent"
+    android:layout_height="3dp"
+    android:layout_marginTop="8dp"
+    android:layout_marginBottom="10dp"
+    android:max="100"
+    android:progress="100"
+    android:progressDrawable="@drawable/rudra_widget_progress" />
+
+  <!-- Transport Controls: Prev | Play/Pause | Next -->
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:orientation="horizontal">
+
+    <ImageButton
+      android:id="@+id/rudra_wv_prev"
+      android:layout_width="40dp"
+      android:layout_height="40dp"
+      android:background="@drawable/rudra_widget_btn_bg"
+      android:contentDescription="Previous"
+      android:padding="10dp"
+      android:scaleType="fitCenter"
+      android:src="@drawable/rudra_ic_prev" />
+
+    <ImageButton
+      android:id="@+id/rudra_wv_play"
+      android:layout_width="48dp"
+      android:layout_height="48dp"
+      android:layout_marginStart="20dp"
+      android:layout_marginEnd="20dp"
+      android:background="@drawable/rudra_widget_play_bg"
+      android:contentDescription="Play or Pause"
+      android:padding="12dp"
+      android:scaleType="fitCenter"
+      android:src="@drawable/rudra_ic_play" />
+
+    <ImageButton
+      android:id="@+id/rudra_wv_next"
+      android:layout_width="40dp"
+      android:layout_height="40dp"
+      android:background="@drawable/rudra_widget_btn_bg"
+      android:contentDescription="Next"
+      android:padding="10dp"
+      android:scaleType="fitCenter"
+      android:src="@drawable/rudra_ic_next" />
+  </LinearLayout>
+</LinearLayout>

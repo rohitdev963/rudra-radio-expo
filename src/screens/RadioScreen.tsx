@@ -29,6 +29,7 @@ import { EqBars } from '../components/EqBars';
 import { GlassButtonGroup } from '../components/GlassButtonGroup';
 import { GlassDialog } from '../components/GlassDialog';
 import { GlassPressable } from '../components/GlassPressable';
+import { QuickDialDock } from '../components/QuickDialDock';
 import { StationArtwork } from '../components/StationArtwork';
 import { StationRow } from '../components/StationRow';
 
@@ -309,53 +310,17 @@ export const RadioScreen = React.memo(function RadioScreen({
         </GlassPressable>
       ) : null}
 
-      {/* Braun pocket-radio quick-dial presets (1-5) */}
+      {/* Braun pocket-radio quick-dial presets (1-5) — macOS spring-pop dock */}
       {!isSearching && quickDial.length > 0 && onQuickDialTap ? (
         <View style={styles.quickDialWrap}>
-          <GlassButtonGroup fullWidth>
-            {quickDial.map((slot, idx) => {
-              const active = Boolean(slot && slot.id === currentId);
-              const filled = Boolean(slot);
-              return (
-                <GlassPressable
-                  key={`qd:${idx}`}
-                  haptic
-                  scaleTo={0.92}
-                  onPress={() => onQuickDialTap(idx)}
-                  onLongPress={onQuickDialLongPress ? () => onQuickDialLongPress(idx) : undefined}
-                  delayLongPress={360}
-                  containerStyle={{ flex: 1 }}
-                  style={[
-                    styles.quickDialSlot,
-                    active ? { backgroundColor: `${accent}22` } : null,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    slot
-                      ? `Preset ${idx + 1}: ${slot.title}. Long press to reassign`
-                      : `Empty preset ${idx + 1}. Tap or long press to pin current station`
-                  }
-                >
-                  <Text
-                    style={[
-                      styles.quickDialNum,
-                      filled ? { color: active ? accent : COLORS.ink } : { color: COLORS.inkDim },
-                    ]}
-                  >
-                    {idx + 1}
-                  </Text>
-                  <View
-                    style={[
-                      styles.quickDialDot,
-                      filled
-                        ? { backgroundColor: active ? accent : 'rgba(255,255,255,0.45)' }
-                        : { backgroundColor: 'rgba(255,255,255,0.10)' },
-                    ]}
-                  />
-                </GlassPressable>
-              );
-            })}
-          </GlassButtonGroup>
+          <QuickDialDock
+            slots={quickDial}
+            currentId={currentId}
+            accent={accent}
+            reduceMotion={reduceMotion}
+            onTap={onQuickDialTap}
+            onLongPress={onQuickDialLongPress}
+          />
         </View>
       ) : null}
 
@@ -670,24 +635,7 @@ const styles = StyleSheet.create({
   quickDialWrap: {
     marginHorizontal: SPACING.lg,
     marginBottom: SPACING.md,
-  },
-  quickDialSlot: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    borderRadius: RADIUS.pill,
-  },
-  quickDialNum: {
-    fontFamily: FONTS.mono,
-    fontSize: 13,
-    fontVariant: ['tabular-nums'],
-  },
-  quickDialDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
+    zIndex: 12,
   },
   recentLabel: {
     fontFamily: FONTS.heading,
