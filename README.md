@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/rohitdev963/rudra-radio-expo/releases/latest">
-    <img alt="Latest Release" src="https://img.shields.io/badge/Download-v1.3.0%20APK-FF6A4A?style=flat-square&labelColor=0B0E16" />
+    <img alt="Latest Release" src="https://img.shields.io/badge/Download-v1.3.1%20APK-FF6A4A?style=flat-square&labelColor=0B0E16" />
   </a>
   <img alt="Expo" src="https://img.shields.io/badge/Expo-SDK%2058-9EC5FF?style=flat-square&labelColor=0B0E16" />
   <img alt="React Native" src="https://img.shields.io/badge/React%20Native-0.88.2-38BDF8?style=flat-square&labelColor=0B0E16" />
@@ -21,7 +21,7 @@
 
 <p align="center">
   <a href="#screenshots">Screenshots</a> ·
-  <a href="#whats-new-in-v122">What's New</a> ·
+  <a href="#whats-new-in-v131">What's New</a> ·
   <a href="#install">Install</a> ·
   <a href="#security-hardening">Security</a> ·
   <a href="#build-from-source">Build</a> ·
@@ -37,7 +37,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/radio.png" width="188" alt="Radio Discovery with Spotlight AmpPlayButton & Quick-Dial 1-5" />
+  <img src="docs/screenshots/radio.png" width="188" alt="Radio Discovery with Spotlight AmpPlayButton" />
   &nbsp;
   <img src="docs/screenshots/vinyl.png" width="188" alt="Vinyl Stage with LP Sleeve Slide-Out, Tonearm & Live ICY Metadata" />
   &nbsp;
@@ -60,6 +60,10 @@
 
 ---
 
+## What's New in v1.3.1
+- **Live Matrix Digital Rain Fix (`App.tsx`, `PlayerBackdrop.tsx`, `MatrixRain.tsx`):** Fixed hardcoded `animate={false}` on the root `<PlayerBackdrop>` so Matrix rain now animates continuously across Radio, Music, Library, and Settings (auto-pausing cleanly while `NowPlayingModal` or `QueueDrawerModal` is open), added a cold-start `AppState` guard, and tracked initial column animations for clean teardown.
+- **Cleaner Radio Home (`RadioScreen.tsx`):** Removed the `[1–5]` Quick-Dial Presets dock and its `quickDial` state/storage wiring for a calmer discovery layout *(genre chips and EQ presets remain intact)*.
+
 ## What's New in v1.3.0
 - **Native Android Suite (`modules/rudra-native/`, auto-linked Expo module):**
   - **`4×2` Vinyl Player Home-Screen Widget** *(visually inspired by `pretty-panther-5`, MIT)*: HTTPS-only SSRF-guarded circular vinyl disc artwork with concentric grooves & spindle hole, Title/Live ICY subtitle, accent progress bar, and 1-tap `Prev | Play/Pause | Next`.
@@ -69,7 +73,6 @@
 - **Tactile UI & Theme Upgrades:**
   - **`RadialThemeRing` (`NowPlayingModal.tsx`):** In-player 6-node hexagon live Theme Orb + `Day/Night` toggle + live `<GlassSweep>` wave painted over Now Playing.
   - **`Matrix` 6th Animated Theme (`MatrixRain.tsx`):** 12 subtle battery-safe native-driver katakana/hex columns with luminance trails and background auto-pause.
-  - **`QuickDialDock` (`RadioScreen.tsx`):** macOS-style spring-pop `[1–5]` presets bar with Android `measureInWindow` drag-to-scrub and floating live station-name tooltip pill.
   - **`GlassMenu` (`App.tsx`):** Unified Liquid Glass long-press context menu replacing stock `Alert.alert` across Radio, Music, and Library (inline `Add to Playlist ▸` submenu, Save/Remove, Share, destructive `Delete Custom Stream`).
 
 ## Previous Highlights
@@ -83,11 +86,11 @@
 
 ## Install
 
-1. Download `Rudra-Radio-Music-1.3.0-release.apk` and `Rudra-Radio-Music-1.3.0-release.apk.sha256` from the [Releases](../../releases/latest) page.
+1. Download `Rudra-Radio-Music-1.3.1-release.apk` and `Rudra-Radio-Music-1.3.1-release.apk.sha256` from the [Releases](../../releases/latest) page.
 2. Verify checksum and install via ADB:
    ```bash
-   sha256sum -c Rudra-Radio-Music-1.3.0-release.apk.sha256
-   adb install -r Rudra-Radio-Music-1.3.0-release.apk
+   sha256sum -c Rudra-Radio-Music-1.3.1-release.apk.sha256
+   adb install -r Rudra-Radio-Music-1.3.1-release.apk
    ```
 
 ---
@@ -121,7 +124,7 @@ node -e "import('./src/services/security.ts').then(m => console.log(m.isSafePubl
    cd android
    .\gradlew.bat assembleRelease --no-daemon
    ```
-3. Output APK: `output/Rudra-Radio-Music-1.3.0-release.apk` (+ `.sha256`).
+3. Output APK: `output/Rudra-Radio-Music-1.3.1-release.apk` (+ `.sha256`).
 
 ---
 
@@ -140,7 +143,6 @@ node -e "import('./src/services/security.ts').then(m => console.log(m.isSafePubl
   - Rotary sleep timer wheel (`RotaryWheelSelector.tsx`): `little-wombat-0` by byllzz (MIT)
   - Radial theme ring menu (`RadialThemeRing.tsx`): `pretty-dolphin-68` by dexter-st (MIT)
   - Matrix digital rain theme (`MatrixRain.tsx`): `foolish-rabbit-13` by whoisyourdeadie (MIT)
-  - Quick-Dial spring-pop dock (`QuickDialDock.tsx`): `foolish-liger-76` by Mayurwaghgpr (MIT)
   - 4×2 Vinyl Player widget layout (`modules/rudra-native/`): visually inspired by `pretty-panther-5` by hoshikawamaki (MIT)
 - **Native Android Suite (`modules/rudra-native/`):** Home-screen widgets (`4×2` Vinyl Player + `4×1` Compact Bar), Quick Settings Tile (`TileService`), and real 5-band hardware `Equalizer` + `BassBoost` attached to `expo-audio`'s live `ExoPlayer` session.
 - Morphing Play/Pause icon (`MorphPlayPause.tsx`): DevSnap-inspired geometric spring transition (native RN Views)

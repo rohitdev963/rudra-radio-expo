@@ -11,13 +11,11 @@ const KEYS = {
   playlists: '@rudra_radio_expo:playlists_v1',
   settings: '@rudra_radio_expo:settings_v1',
   recentSearches: '@rudra_radio_expo:recent_searches_v1',
-  quickDial: '@rudra_radio_expo:quick_dial_v1',
   streamHealth: '@rudra_radio_expo:stream_health_v1',
   presetCachePrefix: '@rudra_radio_expo:preset_cache_v1:',
 } as const;
 
 const MAX_RECENT_SEARCHES = 6;
-export const QUICK_DIAL_SLOTS = 5;
 const MAX_HEALTH_ENTRIES = 120;
 
 const MAX_CACHED_PRESET_ITEMS = 40;
@@ -246,33 +244,6 @@ export async function saveRecentSearches(queries: string[]): Promise<void> {
     if (out.length >= MAX_RECENT_SEARCHES) break;
   }
   await AsyncStorage.setItem(KEYS.recentSearches, JSON.stringify(out));
-}
-
-export async function loadQuickDial(): Promise<(AudioItem | null)[]> {
-  const empty = Array<AudioItem | null>(QUICK_DIAL_SLOTS).fill(null);
-  try {
-    const raw = await AsyncStorage.getItem(KEYS.quickDial);
-    if (!raw) return empty;
-    const arr = JSON.parse(raw);
-    if (!Array.isArray(arr)) return empty;
-    return empty.map((_, idx) => {
-      const entry = arr[idx];
-      if (!entry || typeof entry !== 'object') return null;
-      const safe = sanitizeItems([entry], false).filter((i) => i.isLiveRadio);
-      return safe[0] ?? null;
-    });
-  } catch {
-    return empty;
-  }
-}
-
-export async function saveQuickDial(slots: (AudioItem | null)[]): Promise<void> {
-  const payload = Array.from({ length: QUICK_DIAL_SLOTS }, (_, idx) => {
-    const entry = slots[idx];
-    if (!entry || !entry.isLiveRadio || !isSafePublicHttpsUrl(entry.streamUrl)) return null;
-    return entry;
-  });
-  await AsyncStorage.setItem(KEYS.quickDial, JSON.stringify(payload));
 }
 
 export async function loadStreamHealth(): Promise<Record<string, number>> {

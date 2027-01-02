@@ -46,18 +46,15 @@ import {
   loadFavorites,
   loadImportedTracks,
   loadPlaylists,
-  loadQuickDial,
   loadRecents,
   loadRecentSearches,
   loadSettings,
   loadStreamHealth,
   parseBackupJson,
-  QUICK_DIAL_SLOTS,
   saveCustomStations,
   saveFavorites,
   saveImportedTracks,
   savePlaylists,
-  saveQuickDial,
   saveRecents,
   saveRecentSearches,
   saveSettings,
@@ -111,9 +108,6 @@ function RudraAppContent() {
   const [radioError, setRadioError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
-  const [quickDial, setQuickDial] = useState<(AudioItem | null)[]>(() =>
-    Array<AudioItem | null>(QUICK_DIAL_SLOTS).fill(null)
-  );
   const [streamHealth, setStreamHealth] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<GlassToastData | null>(null);
 
@@ -122,10 +116,8 @@ function RudraAppContent() {
   const toastSeqRef = useRef(0);
   const favoritesRef = useRef(favorites);
   const playlistsRef = useRef(playlists);
-  const quickDialRef = useRef(quickDial);
   favoritesRef.current = favorites;
   playlistsRef.current = playlists;
-  quickDialRef.current = quickDial;
 
   const showToast = useCallback((next: Omit<GlassToastData, 'id'>) => {
     toastSeqRef.current += 1;
@@ -295,7 +287,7 @@ function RudraAppContent() {
   useEffect(() => {
     let mounted = true;
     (async () => {
-      const [loadedSettings, loadedFavs, loadedRecents, loadedImported, loadedCustom, loadedPlaylists, loadedSearches, loadedDial, loadedHealth, permGranted] =
+      const [loadedSettings, loadedFavs, loadedRecents, loadedImported, loadedCustom, loadedPlaylists, loadedSearches, loadedHealth, permGranted] =
         await Promise.all([
           loadSettings(),
           loadFavorites(),
@@ -304,7 +296,6 @@ function RudraAppContent() {
           loadCustomStations(),
           loadPlaylists(),
           loadRecentSearches(),
-          loadQuickDial(),
           loadStreamHealth(),
           checkAudioPermission(),
         ]);
@@ -317,7 +308,6 @@ function RudraAppContent() {
       setCustomStations(loadedCustom);
       setPlaylists(loadedPlaylists);
       setRecentSearches(loadedSearches);
-      setQuickDial(loadedDial);
       setStreamHealth(loadedHealth);
       setHasAudioPermission(permGranted);
       setActivePreset(loadedSettings.lastPreset || 'india');
@@ -583,101 +573,6 @@ function RudraAppContent() {
       message: lines.filter(Boolean).join('\n'),
     }).catch(() => {});
   }, []);
-
-  const handleQuickDialTap = useCallback(
-    (slotIdx: number) => {
-      const slot = quickDialRef.current[slotIdx];
-      if (slot) {
-        const pool = quickDialRef.current.filter((x): x is AudioItem => Boolean(x));
-        audio.playItem(slot, pool.length > 0 ? pool : [slot]);
-        return;
-      }
-      const cur = audio.currentItem;
-      if (cur && cur.isLiveRadio) {
-        const prev = quickDialRef.current[slotIdx];
-        setQuickDial((list) => {
-          const next = [...list];
-          next[slotIdx] = cur;
-          saveQuickDial(next).catch(() => {});
-          return next;
-        });
-        showToast({
-          title: `Pinned to Preset ${slotIdx + 1}`,
-          description: cur.title,
-          icon: 'radio',
-          tone: 'accent',
-          actionLabel: 'Undo',
-          onAction: () => {
-            setQuickDial((list) => {
-              const reverted = [...list];
-              reverted[slotIdx] = prev;
-              saveQuickDial(reverted).catch(() => {});
-              return reverted;
-            });
-          },
-        });
-      } else {
-        showToast({
-          title: `Preset ${slotIdx + 1} is empty`,
-          description: 'Play a live station, then tap or hold to pin',
-          icon: 'information-circle',
-        });
-      }
-    },
-    [audio, showToast]
-  );
-
-  const handleQuickDialLongPress = useCallback(
-    (slotIdx: number) => {
-      const prev = quickDialRef.current[slotIdx];
-      const cur = audio.currentItem;
-      if (cur && cur.isLiveRadio) {
-        setQuickDial((list) => {
-          const next = [...list];
-          next[slotIdx] = cur;
-          saveQuickDial(next).catch(() => {});
-          return next;
-        });
-        showToast({
-          title: `Preset ${slotIdx + 1} updated`,
-          description: cur.title,
-          icon: 'radio',
-          tone: 'accent',
-          actionLabel: 'Undo',
-          onAction: () => {
-            setQuickDial((list) => {
-              const reverted = [...list];
-              reverted[slotIdx] = prev;
-              saveQuickDial(reverted).catch(() => {});
-              return reverted;
-            });
-          },
-        });
-      } else if (prev) {
-        setQuickDial((list) => {
-          const next = [...list];
-          next[slotIdx] = null;
-          saveQuickDial(next).catch(() => {});
-          return next;
-        });
-        showToast({
-          title: `Cleared Preset ${slotIdx + 1}`,
-          description: prev.title,
-          icon: 'trash-outline',
-          actionLabel: 'Undo',
-          onAction: () => {
-            setQuickDial((list) => {
-              const reverted = [...list];
-              reverted[slotIdx] = prev;
-              saveQuickDial(reverted).catch(() => {});
-              return reverted;
-            });
-          },
-        });
-      }
-    },
-    [audio.currentItem, showToast]
-  );
 
   const handleShareText = useCallback((text: string, title?: string) => {
     Share.share({
@@ -1047,7 +942,7 @@ function RudraAppContent() {
         themeId={settings.playerTheme}
         daylightMood={settings.daylightMood}
         reduceMotion={reduceMotion}
-        animate={false}
+        animate={settings.playerTheme === 'matrix' && !nowPlayingOpen && !queueOpen}
       />
       <StatusBar style="light" />
 
@@ -1057,7 +952,6 @@ function RudraAppContent() {
             presetsActiveId={activePreset}
             stations={stations}
             recents={recents}
-            quickDial={quickDial}
             streamHealth={streamHealth}
             loading={loadingStations}
             refreshing={refreshingStations}
@@ -1081,8 +975,6 @@ function RudraAppContent() {
             onTogglePlay={audio.togglePlayPause}
             onLongPressItem={handleQueueMenu}
             onToggleFavorite={handleToggleFavorite}
-            onQuickDialTap={handleQuickDialTap}
-            onQuickDialLongPress={handleQuickDialLongPress}
             onAddCustomStation={handleAddCustomStation}
             onSurpriseMe={handleSurpriseMe}
           />

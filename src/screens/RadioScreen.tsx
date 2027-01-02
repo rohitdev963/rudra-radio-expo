@@ -29,7 +29,6 @@ import { EqBars } from '../components/EqBars';
 import { GlassButtonGroup } from '../components/GlassButtonGroup';
 import { GlassDialog } from '../components/GlassDialog';
 import { GlassPressable } from '../components/GlassPressable';
-import { QuickDialDock } from '../components/QuickDialDock';
 import { StationArtwork } from '../components/StationArtwork';
 import { StationRow } from '../components/StationRow';
 
@@ -37,7 +36,6 @@ interface RadioScreenProps {
   presetsActiveId: string;
   stations: AudioItem[];
   recents?: AudioItem[];
-  quickDial?: (AudioItem | null)[];
   streamHealth?: Record<string, number>;
   loading: boolean;
   refreshing: boolean;
@@ -61,8 +59,6 @@ interface RadioScreenProps {
   onTogglePlay?: () => void;
   onLongPressItem?: (item: AudioItem) => void;
   onToggleFavorite: (item: AudioItem) => void;
-  onQuickDialTap?: (slotIdx: number) => void;
-  onQuickDialLongPress?: (slotIdx: number) => void;
   onAddCustomStation: (name: string, url: string, tag: string) => void;
   onSurpriseMe: () => void;
 }
@@ -71,7 +67,6 @@ export const RadioScreen = React.memo(function RadioScreen({
   presetsActiveId,
   stations,
   recents = [],
-  quickDial = [],
   streamHealth = {},
   loading,
   refreshing,
@@ -95,8 +90,6 @@ export const RadioScreen = React.memo(function RadioScreen({
   onTogglePlay,
   onLongPressItem,
   onToggleFavorite,
-  onQuickDialTap,
-  onQuickDialLongPress,
   onAddCustomStation,
   onSurpriseMe,
 }: RadioScreenProps) {
@@ -308,20 +301,6 @@ export const RadioScreen = React.memo(function RadioScreen({
             />
           </View>
         </GlassPressable>
-      ) : null}
-
-      {/* Braun pocket-radio quick-dial presets (1-5) — macOS spring-pop dock */}
-      {!isSearching && quickDial.length > 0 && onQuickDialTap ? (
-        <View style={styles.quickDialWrap}>
-          <QuickDialDock
-            slots={quickDial}
-            currentId={currentId}
-            accent={accent}
-            reduceMotion={reduceMotion}
-            onTap={onQuickDialTap}
-            onLongPress={onQuickDialLongPress}
-          />
-        </View>
       ) : null}
 
       {/* Recently Played quick strip (momentum snap carousel) */}
@@ -631,11 +610,6 @@ const styles = StyleSheet.create({
   },
   recentWrap: {
     marginBottom: SPACING.md,
-  },
-  quickDialWrap: {
-    marginHorizontal: SPACING.lg,
-    marginBottom: SPACING.md,
-    zIndex: 12,
   },
   recentLabel: {
     fontFamily: FONTS.heading,

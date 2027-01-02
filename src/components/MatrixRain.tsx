@@ -92,12 +92,14 @@ export const MatrixRain = React.memo(function MatrixRain({
       };
 
       const remaining = Math.max(120, Math.round((1 - col.init) * col.dur));
-      Animated.timing(val, {
+      const initialAnim = Animated.timing(val, {
         toValue: 1,
         duration: remaining,
         easing: Easing.linear,
         useNativeDriver: true,
-      }).start(({ finished }) => {
+      });
+      activeLoops.push(initialAnim);
+      initialAnim.start(({ finished }) => {
         if (finished && !cancelled) startLoop();
       });
     });

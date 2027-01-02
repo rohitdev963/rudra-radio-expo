@@ -45,7 +45,9 @@ export function PlayerBackdrop({
   animate = true,
 }: PlayerBackdropProps) {
   const { width: winW, height: winH } = useWindowDimensions();
-  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  const [appActive, setAppActive] = useState(
+    AppState.currentState !== 'background' && AppState.currentState !== 'inactive'
+  );
   const theme = getThemeConfig(themeId);
   const bg = daylightMood ? theme.dayBg : theme.nightBg;
   const driftA = useRef(new Animated.Value(0)).current;
@@ -53,6 +55,9 @@ export function PlayerBackdrop({
   const twinkle = useRef(new Animated.Value(0.18)).current;
 
   useEffect(() => {
+    setAppActive(
+      AppState.currentState !== 'background' && AppState.currentState !== 'inactive'
+    );
     const sub = AppState.addEventListener('change', (state) => {
       setAppActive(state === 'active');
     });

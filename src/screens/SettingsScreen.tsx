@@ -590,7 +590,7 @@ export const SettingsScreen = React.memo(function SettingsScreen({
       {/* About */}
       <GlassAccordion
         title="About"
-        summary="Rudra Radio & Music · 1.3.0"
+        summary="Rudra Radio & Music · 1.3.1"
         icon="information-circle-outline"
         accent={accent}
         expanded={Boolean(openSections.about)}
@@ -599,7 +599,7 @@ export const SettingsScreen = React.memo(function SettingsScreen({
       >
         <View style={styles.actionRow}>
           <Text style={styles.actionText}>Rudra Radio &amp; Music</Text>
-          <Text style={styles.valueMuted}>1.3.0</Text>
+          <Text style={styles.valueMuted}>1.3.1</Text>
         </View>
         <View style={styles.divider} />
         <Text style={styles.creditLine}>
