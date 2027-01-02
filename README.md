@@ -9,7 +9,7 @@ Designed to install cleanly alongside `com.rudra.radio` (Rudra Radio Compose / J
 - **Now Playing Stage & Tactile Controls:** Square LP album sleeve slide-out in Vinyl mode, geometric spring-morphing `MorphPlayPause` button inside a rotating halo ring, horizontal artwork swipe skip with tilt + haptics, Braun Quick-Dial `[1–5]` presets bar, softened Starfield dots, and clean marquee clipping over blurred artwork.
 - **Persistent Preset Cache & Smarter Discovery:** Instant cold-start preset loading from AsyncStorage with offline fallback, HTTPS-only `Global Top` query, normalized `streamUrl` deduplication, `name` + `tag` merged search (`radioBrowser.ts`), stream health tracking with warning indicators, and `CUSTOM` pill tags.
 - **Live ICY Metadata on Lockscreen & Bluetooth:** Updates `updateLockScreenMetadata` in sync with live `StreamTitle` (apostrophe-safe parsing & leading track-number stripping), plus `Play Next` / `Add to Queue` long-press menu and `End of Track` sleep option.
-- **Playback, Library & Backup Polish:** Seamless vinyl/cassette pause-resume rotation (`ArtworkStage.tsx`), Spotlight `AmpPlayButton` real Play/Pause toggle, dynamic Music format filter chips + total duration, `Library` quick search & playlist rename/shuffle, 1-tap `.json` restore (`expo-document-picker`, 500 KB cap), `Touch Haptics` setting, and `React.memo` optimization.
+- **Playback, Library & Backup Polish:** Seamless vinyl/cassette pause-resume rotation and `Cover → Vinyl` reconciliation fix (`ArtworkStage.tsx`), Spotlight `AmpPlayButton` real Play/Pause toggle, dynamic Music format filter chips + total duration, `Library` quick search & playlist rename/shuffle, 1-tap `.json` restore (`expo-document-picker`, 500 KB cap), `Touch Haptics` setting, and `React.memo` optimization.
 
 ## Previous Highlights (v1.2.0)
 - **Flagship 3D Adaptive App Icon & Matching Splash:** New full-bleed `1024×1024` **Cream Cassette-Radio** icon (`assets/images/icon.png`) with safe-zone-padded Android adaptive layers (`adaptive-icon-foreground.png` + `adaptive-icon-background.png`) designed as the matching sibling to Rudra Retro's icon.
@@ -28,11 +28,11 @@ Designed to install cleanly alongside `com.rudra.radio` (Rudra Radio Compose / J
 - ICY metadata reader is strictly HTTPS-only, capped, and only polls active foreground live streams.
 
 ## Install Release APK
-1. Download `Rudra-Radio-Expo-1.2.0-release.apk` and `Rudra-Radio-Expo-1.2.0-release.apk.sha256` from the [Releases](../../releases) page.
+1. Download `Rudra-Radio-Music-1.2.2-release.apk` and `Rudra-Radio-Music-1.2.2-release.apk.sha256` from the [Releases](../../releases) page.
 2. Verify checksum and install via ADB:
    ```bash
-   sha256sum -c Rudra-Radio-Expo-1.2.0-release.apk.sha256
-   adb install -r Rudra-Radio-Expo-1.2.0-release.apk
+   sha256sum -c Rudra-Radio-Music-1.2.2-release.apk.sha256
+   adb install -r Rudra-Radio-Music-1.2.2-release.apk
    ```
 
 ## Toolchain & Build
@@ -55,7 +55,7 @@ node -e "import('./src/services/security.ts').then(m => console.log(m.isSafePubl
    cd android
    .\gradlew.bat assembleRelease --no-daemon
    ```
-3. Output APK: `output/Rudra-Radio-Expo-1.2.0-release.apk` (+ `.sha256`).
+3. Output APK: `output/Rudra-Radio-Music-1.2.2-release.apk` (+ `.sha256`).
 
 ## Credits & Licenses
 - Directory: [Radio-Browser](https://www.radio-browser.info/)
