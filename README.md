@@ -1,10 +1,17 @@
-# Rudra Radio & Music Expo (v1.2.0)
+# Rudra Radio & Music Expo (v1.2.2)
 
-Neutral charcoal Hi-Fi mobile live radio & local music player built with **React Native**, **Expo SDK 58**, **TypeScript**, and **`expo-audio`** (`com.rudra.radio.expo`, `versionCode=5`).
+Neutral charcoal Hi-Fi mobile live radio & local music player built with **React Native**, **Expo SDK 58**, **TypeScript**, and **`expo-audio`** (`com.rudra.radio.expo`, `versionCode=7`).
 
 Designed to install cleanly alongside `com.rudra.radio` (Rudra Radio Compose / Java TV editions) and pair visually with **Rudra Retro Mobile**.
 
-## What's New in v1.2.0
+## What's New in v1.2.2
+- **Liquid Glass Vinyl-Radio Icon (Concept A) & Specular Glass UI:** Deep obsidian `#0B0E16` adaptive vinyl-radio icon with coral tuning arc, ice-blue glass refraction, Android 13+ monochrome vector silhouette, travelling glass lens tab bar (`BottomTabBar.tsx`), and 15 MIT-credited Liquid Glass motion/control ports (`GlassToast`, `GlassVolumeSlider`, `GlassCounter`, `GlassSweep`, `GlassSlideToConfirm`, `GlassAccordion`, `GlassMarqueeBadge`, `GlassButtonGroup`, `GlassDialog`, `GlassActionButton`, droplet search clear, flick-inertia sleep wheel, snap strip, and drag-stretch tab bar).
+- **Now Playing Stage & Tactile Controls:** Square LP album sleeve slide-out in Vinyl mode, geometric spring-morphing `MorphPlayPause` button inside a rotating halo ring, horizontal artwork swipe skip with tilt + haptics, Braun Quick-Dial `[1–5]` presets bar, softened Starfield dots, and clean marquee clipping over blurred artwork.
+- **Persistent Preset Cache & Smarter Discovery:** Instant cold-start preset loading from AsyncStorage with offline fallback, HTTPS-only `Global Top` query, normalized `streamUrl` deduplication, `name` + `tag` merged search (`radioBrowser.ts`), stream health tracking with warning indicators, and `CUSTOM` pill tags.
+- **Live ICY Metadata on Lockscreen & Bluetooth:** Updates `updateLockScreenMetadata` in sync with live `StreamTitle` (apostrophe-safe parsing & leading track-number stripping), plus `Play Next` / `Add to Queue` long-press menu and `End of Track` sleep option.
+- **Playback, Library & Backup Polish:** Seamless vinyl/cassette pause-resume rotation (`ArtworkStage.tsx`), Spotlight `AmpPlayButton` real Play/Pause toggle, dynamic Music format filter chips + total duration, `Library` quick search & playlist rename/shuffle, 1-tap `.json` restore (`expo-document-picker`, 500 KB cap), `Touch Haptics` setting, and `React.memo` optimization.
+
+## Previous Highlights (v1.2.0)
 - **Flagship 3D Adaptive App Icon & Matching Splash:** New full-bleed `1024×1024` **Cream Cassette-Radio** icon (`assets/images/icon.png`) with safe-zone-padded Android adaptive layers (`adaptive-icon-foreground.png` + `adaptive-icon-background.png`) designed as the matching sibling to Rudra Retro's icon.
 - **5 Animated Player Themes & Day/Night Sky Mood:** `Charcoal`, `Aurora`, `Sunset Vinyl`, `Starfield`, and `Synth Grid` with smooth feathered `expo-linear-gradient` ambient washes (`PlayerBackdrop.tsx`) and animated **Day/Night Sky Mood** switch (`DayNightSwitch.tsx`).
 - **Switchable Now Playing Stage (`Cover` | `Vinyl` | `Cassette`):** Interactive spinning vinyl turntable with animated brushed-metal **tonearm** & gimbal, retro twin-reel cassette deck, or clean cover art (`ArtworkStage.tsx`), plus swipe-down dismiss and pulsing live hairline.
@@ -57,3 +64,11 @@ node -e "import('./src/services/security.ts').then(m => console.log(m.isSafePubl
 - UI Elements adapted under MIT License from [Uiverse.io](https://uiverse.io/):
   - Search bar (`CurvySearchBar.tsx`): `curvy-earwig-22` by Lakshay-art (MIT)
   - Day/Night sky switch (`DayNightSwitch.tsx`): `strong-squid-82` by Galahhad (MIT)
+  - Metallic glass segment glider (`SlidingSegment.tsx`): `slimy-chipmunk-97` by chase2k25 (MIT)
+  - Pixel-coin rolling switch (`PixelCoinSwitch.tsx`): `foolish-elephant-3` by santhosh_2608 (MIT)
+  - Amplifier play button (`AmpPlayButton.tsx`): `red-crab-98` by dexter-st (MIT)
+  - Animated empty-state face (`AnimatedFaceIcon.tsx`): `new-cougar-63` by preet_7613 (MIT)
+  - Rotary sleep timer wheel (`RotaryWheelSelector.tsx`): `little-wombat-0` by byllzz (MIT)
+- Morphing Play/Pause icon (`MorphPlayPause.tsx`): DevSnap-inspired geometric spring transition (native RN Views)
+- Motion laws & glass controls adapted under MIT License from [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) (Bilal Abdullah Gürşen, MIT):
+  - `GlassToast.tsx` (`glass-toast.tsx`), `GlassVolumeSlider.tsx` (`controls/glass/physics.ts`), `GlassCounter.tsx` (`glass-counter.tsx`, upstream Transitions.dev "Spinning counter"), `GlassSweep.tsx` (`glass-sweep.ts`, upstream glimm.dev MIT), `GlassSlideToConfirm.tsx` (`glass-slide-to-confirm.tsx`), `GlassAccordion.tsx` (`glass-accordion.tsx`), `GlassMarqueeBadge.tsx` (`glass-badge.tsx`), `GlassButtonGroup.tsx` (`glass-button-group.tsx`), `GlassDialog.tsx` (`glass-dialog.tsx`), `GlassActionButton.tsx` (`glass-action-button.tsx`), `CurvySearchBar.tsx` clear droplet (`glass-input.tsx`), `RotaryWheelSelector.tsx` flick inertia (`glass-date-reel.tsx`), `RadioScreen.tsx` snap strip (`glass-carousel.tsx`), and `BottomTabBar.tsx` drag-stretch (`glass-tab-bar-motion.ts`, upstream Glass HQ / unzoid / ktiays MIT).

@@ -10,7 +10,17 @@ const KEYS = {
   customStations: '@rudra_radio_expo:custom_stations_v1',
   playlists: '@rudra_radio_expo:playlists_v1',
   settings: '@rudra_radio_expo:settings_v1',
+  recentSearches: '@rudra_radio_expo:recent_searches_v1',
+  quickDial: '@rudra_radio_expo:quick_dial_v1',
+  streamHealth: '@rudra_radio_expo:stream_health_v1',
+  presetCachePrefix: '@rudra_radio_expo:preset_cache_v1:',
 } as const;
+
+const MAX_RECENT_SEARCHES = 6;
+export const QUICK_DIAL_SLOTS = 5;
+const MAX_HEALTH_ENTRIES = 120;
+
+const MAX_CACHED_PRESET_ITEMS = 40;
 
 const MAX_FAVORITES = 80;
 const MAX_RECENTS = 25;
@@ -142,6 +152,7 @@ function sanitizePartialSettings(raw: unknown): Partial<AppSettings> {
   }
   if (typeof parsed.daylightMood === 'boolean') out.daylightMood = parsed.daylightMood;
   if (typeof parsed.hideShortClips === 'boolean') out.hideShortClips = parsed.hideShortClips;
+  if (typeof parsed.hapticsEnabled === 'boolean') out.hapticsEnabled = parsed.hapticsEnabled;
   return out;
 }
 
@@ -164,6 +175,133 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
 
 export async function clearStoredList(key: 'favorites' | 'recents' | 'imported' | 'customStations' | 'playlists'): Promise<void> {
   await AsyncStorage.removeItem(KEYS[key]);
+}
+
+export async function loadCachedPreset(presetId: string): Promise<AudioItem[]> {
+  if (!VALID_PRESET_IDS.has(presetId)) return [];
+  try {
+    const raw = await AsyncStorage.getItem(`${KEYS.presetCachePrefix}${presetId}`);
+    if (!raw) return [];
+    return sanitizeItems(JSON.parse(raw), false)
+      .filter((i) => i.isLiveRadio)
+      .slice(0, MAX_CACHED_PRESET_ITEMS);
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCachedPreset(presetId: string, items: AudioItem[]): Promise<void> {
+  if (!VALID_PRESET_IDS.has(presetId)) return;
+  const safe = items
+    .filter((i) => i.isLiveRadio && isSafePublicHttpsUrl(i.streamUrl))
+    .slice(0, MAX_CACHED_PRESET_ITEMS);
+  if (safe.length === 0) return;
+  await AsyncStorage.setItem(`${KEYS.presetCachePrefix}${presetId}`, JSON.stringify(safe));
+}
+
+export async function clearAllPresetCaches(): Promise<void> {
+  const keys = Array.from(VALID_PRESET_IDS).map((id) => `${KEYS.presetCachePrefix}${id}`);
+  try {
+    await AsyncStorage.multiRemove(keys);
+  } catch {
+    // ignore cache clear failure
+  }
+}
+
+export async function loadRecentSearches(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.recentSearches);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const row of arr) {
+      if (typeof row !== 'string') continue;
+      const clean = sanitizeDisplayText(row, 48);
+      if (clean.length < 2) continue;
+      const k = clean.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(clean);
+      if (out.length >= MAX_RECENT_SEARCHES) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export async function saveRecentSearches(queries: string[]): Promise<void> {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const q of queries) {
+    const clean = sanitizeDisplayText(q, 48);
+    if (clean.length < 2) continue;
+    const k = clean.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(clean);
+    if (out.length >= MAX_RECENT_SEARCHES) break;
+  }
+  await AsyncStorage.setItem(KEYS.recentSearches, JSON.stringify(out));
+}
+
+export async function loadQuickDial(): Promise<(AudioItem | null)[]> {
+  const empty = Array<AudioItem | null>(QUICK_DIAL_SLOTS).fill(null);
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.quickDial);
+    if (!raw) return empty;
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return empty;
+    return empty.map((_, idx) => {
+      const entry = arr[idx];
+      if (!entry || typeof entry !== 'object') return null;
+      const safe = sanitizeItems([entry], false).filter((i) => i.isLiveRadio);
+      return safe[0] ?? null;
+    });
+  } catch {
+    return empty;
+  }
+}
+
+export async function saveQuickDial(slots: (AudioItem | null)[]): Promise<void> {
+  const payload = Array.from({ length: QUICK_DIAL_SLOTS }, (_, idx) => {
+    const entry = slots[idx];
+    if (!entry || !entry.isLiveRadio || !isSafePublicHttpsUrl(entry.streamUrl)) return null;
+    return entry;
+  });
+  await AsyncStorage.setItem(KEYS.quickDial, JSON.stringify(payload));
+}
+
+export async function loadStreamHealth(): Promise<Record<string, number>> {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.streamHealth);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, number> = {};
+    let count = 0;
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (count >= MAX_HEALTH_ENTRIES) break;
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0 && k.length <= 2048) {
+        out[k] = Math.min(20, Math.floor(v));
+        count += 1;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export async function saveStreamHealth(map: Record<string, number>): Promise<void> {
+  const trimmed: Record<string, number> = {};
+  const entries = Object.entries(map).filter(([, v]) => v > 0).slice(-MAX_HEALTH_ENTRIES);
+  for (const [k, v] of entries) {
+    trimmed[k] = Math.min(20, Math.floor(v));
+  }
+  await AsyncStorage.setItem(KEYS.streamHealth, JSON.stringify(trimmed));
 }
 
 export async function loadCustomStations(): Promise<AudioItem[]> {

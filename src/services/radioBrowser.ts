@@ -6,6 +6,7 @@ import {
   sanitizeDisplayText,
 } from './security';
 import { formatStationSubtitle, formatStationTitle } from '../utils/format';
+import { clearAllPresetCaches, loadCachedPreset, saveCachedPreset } from './storage';
 
 const USER_AGENT = 'RudraRadioExpo/1.0';
 const DNS_HOST = 'all.api.radio-browser.info';
@@ -57,6 +58,11 @@ export function clearRadioCache(): void {
   cachedHostAtMs = 0;
   discoveredHosts = [];
   discoveredAtMs = 0;
+  clearAllPresetCaches().catch(() => {});
+}
+
+export async function loadPersistedRadioPreset(presetId: string): Promise<AudioItem[]> {
+  return loadCachedPreset(presetId);
 }
 
 async function fetchJsonStrict(url: string, timeoutMs = REQUEST_TIMEOUT_MS): Promise<unknown> {
@@ -152,10 +158,15 @@ async function discoverMirrors(): Promise<string[]> {
   return Array.from(ordered);
 }
 
+function normalizeStreamKey(url: string): string {
+  return url.trim().toLowerCase().replace(/\/+$/, '');
+}
+
 function parseStations(raw: unknown): AudioItem[] {
   if (!Array.isArray(raw)) return [];
   const out: AudioItem[] = [];
-  const seen = new Set<string>();
+  const seenIds = new Set<string>();
+  const seenUrls = new Set<string>();
 
   for (const item of raw as RawRadioStation[]) {
     if (!item || typeof item !== 'object') continue;
@@ -166,8 +177,10 @@ function parseStations(raw: unknown): AudioItem[] {
     const title = formatStationTitle(rawName);
 
     const id = sanitizeDisplayText(item.stationuuid, 80) || streamUrl;
-    if (seen.has(id)) continue;
-    seen.add(id);
+    const urlKey = normalizeStreamKey(streamUrl);
+    if (seenIds.has(id) || seenUrls.has(urlKey)) continue;
+    seenIds.add(id);
+    seenUrls.add(urlKey);
 
     const country = sanitizeDisplayText(item.country, 48);
     const tags = (typeof item.tags === 'string' ? item.tags : '')
@@ -244,15 +257,48 @@ async function queryDirectory(cacheKey: string, path: string): Promise<AudioItem
 
 export async function fetchRadioPreset(presetId: string): Promise<AudioItem[]> {
   const preset = RADIO_PRESETS.find((p) => p.id === presetId) ?? RADIO_PRESETS[0];
-  return queryDirectory(`preset:${preset.id}`, preset.path);
+  try {
+    const items = await queryDirectory(`preset:${preset.id}`, preset.path);
+    if (items.length > 0) {
+      saveCachedPreset(preset.id, items).catch(() => {});
+    }
+    return items;
+  } catch (err) {
+    const cached = await loadCachedPreset(preset.id);
+    if (cached.length > 0) return cached;
+    throw err;
+  }
 }
 
 export async function searchRadioStations(query: string): Promise<AudioItem[]> {
   const clean = sanitizeDisplayText(query, 80);
   if (!clean) return [];
   const encoded = encodeURIComponent(clean);
-  return queryDirectory(
+  const byName = await queryDirectory(
     `search:${clean.toLowerCase()}`,
     `/json/stations/search?name=${encoded}&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=40`
   );
+  if (byName.length >= 12 || clean.includes(' ')) {
+    return byName;
+  }
+  try {
+    const byTag = await queryDirectory(
+      `search_tag:${clean.toLowerCase()}`,
+      `/json/stations/search?tag=${encoded}&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=30`
+    );
+    if (byTag.length === 0) return byName;
+    const seenIds = new Set(byName.map((s) => s.id));
+    const seenUrls = new Set(byName.map((s) => normalizeStreamKey(s.streamUrl)));
+    const merged = [...byName];
+    for (const s of byTag) {
+      const urlKey = normalizeStreamKey(s.streamUrl);
+      if (seenIds.has(s.id) || seenUrls.has(urlKey)) continue;
+      seenIds.add(s.id);
+      seenUrls.add(urlKey);
+      merged.push(s);
+    }
+    return merged.slice(0, 40);
+  } catch {
+    return byName;
+  }
 }

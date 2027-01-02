@@ -13,8 +13,10 @@ interface StationRowProps {
   isCurrent: boolean;
   isPlaying: boolean;
   isFavorite?: boolean;
+  warning?: boolean;
   showDivider?: boolean;
   onPress: () => void;
+  onLongPress?: () => void;
   onToggleFavorite?: () => void;
   onRemove?: () => void;
   trailingLabel?: string;
@@ -31,8 +33,10 @@ export const StationRow = React.memo(function StationRow({
   isCurrent,
   isPlaying,
   isFavorite = false,
+  warning = false,
   showDivider = true,
   onPress,
+  onLongPress,
   onToggleFavorite,
   onRemove,
   trailingLabel,
@@ -42,6 +46,7 @@ export const StationRow = React.memo(function StationRow({
   const durationText = !item.isLiveRadio
     ? trailingLabel ?? (item.durationMs ? formatDurationMs(item.durationMs) : '')
     : '';
+  const isCustom = item.isLiveRadio && item.id.startsWith('custom:');
 
   return (
     <View>
@@ -49,6 +54,8 @@ export const StationRow = React.memo(function StationRow({
         haptic
         scaleTo={0.99}
         onPress={onPress}
+        onLongPress={onLongPress}
+        delayLongPress={360}
         style={[styles.row, isCurrent ? styles.rowActive : null]}
         accessibilityRole="button"
         accessibilityLabel={`${item.title}, ${item.subtitle}${isCurrent ? ', currently selected' : ''}`}
@@ -83,10 +90,19 @@ export const StationRow = React.memo(function StationRow({
             {item.title}
           </Text>
           <View style={styles.subRow}>
-            {item.isLiveRadio && isCurrent ? <View style={styles.liveDot} /> : null}
+            {item.isLiveRadio && isCurrent ? (
+              <View style={styles.liveDot} />
+            ) : warning ? (
+              <View style={styles.warnDot} />
+            ) : null}
             <Text numberOfLines={1} style={styles.subtitle}>
               {item.subtitle}
             </Text>
+            {isCustom ? (
+              <View style={styles.customTag}>
+                <Text style={styles.customTagText}>CUSTOM</Text>
+              </View>
+            ) : null}
           </View>
         </View>
 
@@ -185,6 +201,26 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: COLORS.liveCoral,
     flexShrink: 0,
+  },
+  warnDot: {
+    width: 5.5,
+    height: 5.5,
+    borderRadius: 3,
+    backgroundColor: '#E5A93C',
+    flexShrink: 0,
+  },
+  customTag: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    flexShrink: 0,
+  },
+  customTagText: {
+    fontFamily: FONTS.mono,
+    fontSize: 8.5,
+    letterSpacing: 0.4,
+    color: COLORS.inkMuted,
   },
   subtitle: {
     flex: 1,

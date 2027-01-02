@@ -54,8 +54,11 @@ export async function fetchIcyStreamTitle(streamUrl: string): Promise<string | n
               /StreamTitle='([\s\S]*?)';/i.exec(rawMeta) ??
               /StreamTitle='([^']*)'/i.exec(rawMeta);
             if (!match || !match[1]) return null;
-            const clean = sanitizeDisplayText(match[1], 110);
-            return clean.length >= 2 ? clean : null;
+            const cleaned = sanitizeDisplayText(match[1], 110).replace(
+              /^\d{1,3}[\s.\-_]+(?=[A-Za-z])/,
+              ''
+            );
+            return cleaned.length >= 2 ? cleaned : null;
           }
         }
       }

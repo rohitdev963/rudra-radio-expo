@@ -12,7 +12,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { triggerSelectionHaptic } from '../utils/haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 
 interface AmpPlayButtonProps {
@@ -105,7 +105,7 @@ export function AmpPlayButton({
 
   const handlePress = () => {
     if (!onPress) return;
-    Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     onPress();
   };
 

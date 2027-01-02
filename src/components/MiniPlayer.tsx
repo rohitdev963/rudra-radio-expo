@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { AudioItem } from '../types/audio';
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
 import { EqBars } from './EqBars';
+import { GlassMarqueeBadge } from './GlassMarqueeBadge';
 import { GlassPressable } from './GlassPressable';
 import { StationArtwork } from './StationArtwork';
 
@@ -16,6 +17,8 @@ interface MiniPlayerProps {
   durationSec: number;
   accent?: string;
   liveNowPlaying?: string | null;
+  sleepMinutesLeft?: number;
+  stopAfterTrack?: boolean;
   reduceMotion?: boolean;
   onExpand: () => void;
   onTogglePlay: () => void;
@@ -35,6 +38,8 @@ export function MiniPlayer({
   durationSec,
   accent = COLORS.primary,
   liveNowPlaying,
+  sleepMinutesLeft = 0,
+  stopAfterTrack = false,
   reduceMotion = false,
   onExpand,
   onTogglePlay,
@@ -109,11 +114,26 @@ export function MiniPlayer({
                 ) : item.isLiveRadio ? (
                   <View style={[styles.liveDot, { opacity: 0.45 }]} />
                 ) : null}
-                <Text numberOfLines={1} style={styles.subtitle}>
-                  {item.isLiveRadio
-                    ? liveNowPlaying || `Live · ${item.subtitle}`
-                    : item.subtitle}
-                </Text>
+                {item.isLiveRadio && liveNowPlaying ? (
+                  <GlassMarqueeBadge
+                    text={liveNowPlaying}
+                    fadeColor="rgba(26, 26, 32, 0.96)"
+                    textStyle={styles.subtitleMarquee}
+                    reduceMotion={reduceMotion}
+                  />
+                ) : (
+                  <Text numberOfLines={1} style={styles.subtitle}>
+                    {item.isLiveRadio ? `Live · ${item.subtitle}` : item.subtitle}
+                  </Text>
+                )}
+                {sleepMinutesLeft > 0 || stopAfterTrack ? (
+                  <View style={styles.sleepBadge}>
+                    <Ionicons name="moon" size={10} color={COLORS.liveCoral} />
+                    <Text style={styles.sleepBadgeText}>
+                      {sleepMinutesLeft > 0 ? `${sleepMinutesLeft}m` : 'End'}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             </View>
           </GlassPressable>
@@ -247,6 +267,27 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.body,
     fontSize: 12.5,
     color: COLORS.inkMuted,
+  },
+  subtitleMarquee: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+    color: COLORS.inkMuted,
+  },
+  sleepBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.liveCoralSoft,
+    flexShrink: 0,
+  },
+  sleepBadgeText: {
+    fontFamily: FONTS.mono,
+    fontSize: 10,
+    color: COLORS.liveCoral,
+    fontVariant: ['tabular-nums'],
   },
   controls: {
     flexDirection: 'row',

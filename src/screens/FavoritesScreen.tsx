@@ -2,10 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -15,6 +11,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { AudioItem, Playlist } from '../types/audio';
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
 import { AnimatedFaceIcon } from '../components/AnimatedFaceIcon';
+import { CurvySearchBar } from '../components/CurvySearchBar';
+import { GlassActionButton } from '../components/GlassActionButton';
+import { GlassDialog } from '../components/GlassDialog';
 import { GlassPressable } from '../components/GlassPressable';
 import { SlidingSegment } from '../components/SlidingSegment';
 import { StationRow } from '../components/StationRow';
@@ -33,13 +32,16 @@ interface FavoritesScreenProps {
   accent?: string;
   reduceMotion?: boolean;
   onPlayItem: (item: AudioItem, list: AudioItem[]) => void;
+  onLongPressItem?: (item: AudioItem) => void;
   onToggleFavorite: (item: AudioItem) => void;
   onDeleteCustomStation?: (id: string) => void;
   onClearRecents: () => void;
   onBrowseRadio: () => void;
   onCreatePlaylist?: (name: string) => void;
+  onRenamePlaylist?: (playlistId: string, name: string) => void;
   onDeletePlaylist?: (playlistId: string) => void;
   onRemoveFromPlaylist?: (playlistId: string, itemId: string) => void;
+  onShufflePlaylist?: (items: AudioItem[]) => void;
 }
 
 export const FavoritesScreen = React.memo(function FavoritesScreen({
@@ -54,18 +56,23 @@ export const FavoritesScreen = React.memo(function FavoritesScreen({
   accent = COLORS.primary,
   reduceMotion = false,
   onPlayItem,
+  onLongPressItem,
   onToggleFavorite,
   onDeleteCustomStation,
   onClearRecents,
   onBrowseRadio,
   onCreatePlaylist,
+  onRenamePlaylist,
   onDeletePlaylist,
   onRemoveFromPlaylist,
+  onShufflePlaylist,
 }: FavoritesScreenProps) {
   const [segment, setSegment] = useState<FavSegment>('saved');
   const [openPlaylistId, setOpenPlaylistId] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
   const [newName, setNewName] = useState('');
+  const [editingPlaylistId, setEditingPlaylistId] = useState<string | null>(null);
+  const [libFilter, setLibFilter] = useState('');
 
   const favoriteIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
   const unfavCustomStations = useMemo(
@@ -79,8 +86,9 @@ export const FavoritesScreen = React.memo(function FavoritesScreen({
       { text: 'Delete', style: 'destructive', onPress: () => onDeleteCustomStation?.(item.id) },
     ]);
   };
+
   const activePlaylist = openPlaylistId ? playlists.find((p) => p.id === openPlaylistId) ?? null : null;
-  const data =
+  const rawSegmentList =
     segment === 'saved'
       ? favorites
       : segment === 'recents'
@@ -88,13 +96,40 @@ export const FavoritesScreen = React.memo(function FavoritesScreen({
         : activePlaylist
           ? activePlaylist.items
           : [];
+  const showFilter = !activePlaylist && segment !== 'playlists' && rawSegmentList.length >= 5;
+  const data = useMemo(() => {
+    const q = libFilter.trim().toLowerCase();
+    if (!showFilter || !q) return rawSegmentList;
+    return rawSegmentList.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.subtitle.toLowerCase().includes(q)
+    );
+  }, [libFilter, rawSegmentList, showFilter]);
 
   const submitPlaylist = () => {
     const clean = newName.trim();
     if (!clean) return;
-    onCreatePlaylist?.(clean);
+    if (editingPlaylistId) {
+      onRenamePlaylist?.(editingPlaylistId, clean);
+    } else {
+      onCreatePlaylist?.(clean);
+    }
     setNewName('');
+    setEditingPlaylistId(null);
     setNewOpen(false);
+  };
+
+  const openCreateModal = () => {
+    setEditingPlaylistId(null);
+    setNewName('');
+    setNewOpen(true);
+  };
+
+  const openRenameModal = (pl: Playlist) => {
+    setEditingPlaylistId(pl.id);
+    setNewName(pl.name);
+    setNewOpen(true);
   };
 
   const confirmClearRecents = () => {
@@ -141,7 +176,7 @@ export const FavoritesScreen = React.memo(function FavoritesScreen({
           <GlassPressable
             haptic
             hitSlop={4}
-            onPress={() => setNewOpen(true)}
+            onPress={openCreateModal}
             style={[styles.clearBtn, { backgroundColor: accent }]}
             accessibilityRole="button"
             accessibilityLabel="Create new playlist"
@@ -171,11 +206,27 @@ export const FavoritesScreen = React.memo(function FavoritesScreen({
             },
           ]}
           value={segment}
-          onChange={setSegment}
+          onChange={(next) => {
+            setSegment(next);
+            setLibFilter('');
+          }}
           accent={accent}
           reduceMotion={reduceMotion}
           style={styles.segmentWrap}
         />
+      ) : null}
+
+      {showFilter ? (
+        <View style={styles.filterWrap}>
+          <CurvySearchBar
+            value={libFilter}
+            placeholder={segment === 'saved' ? 'Filter saved stations' : 'Filter recent listening'}
+            accent={accent}
+            onChangeText={setLibFilter}
+            onClear={() => setLibFilter('')}
+            reduceMotion={reduceMotion}
+          />
+        </View>
       ) : null}
 
       {segment === 'playlists' && !activePlaylist ? (
@@ -211,6 +262,30 @@ export const FavoritesScreen = React.memo(function FavoritesScreen({
                   accessibilityLabel={`Play playlist ${pl.name}`}
                 >
                   <Ionicons name="play" size={16} color={COLORS.obsidian} style={{ marginLeft: 1 }} />
+                </GlassPressable>
+              ) : null}
+              {pl.items.length > 1 && onShufflePlaylist ? (
+                <GlassPressable
+                  haptic
+                  hitSlop={4}
+                  onPress={() => onShufflePlaylist(pl.items)}
+                  style={styles.plTrashBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Shuffle playlist ${pl.name}`}
+                >
+                  <Ionicons name="shuffle" size={18} color={accent} />
+                </GlassPressable>
+              ) : null}
+              {onRenamePlaylist ? (
+                <GlassPressable
+                  haptic
+                  hitSlop={4}
+                  onPress={() => openRenameModal(pl)}
+                  style={styles.plTrashBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Rename playlist ${pl.name}`}
+                >
+                  <Ionicons name="create-outline" size={18} color={COLORS.inkMuted} />
                 </GlassPressable>
               ) : null}
               <GlassPressable
@@ -255,6 +330,7 @@ export const FavoritesScreen = React.memo(function FavoritesScreen({
           showDivider={index < data.length - 1}
           accent={accent}
           onPress={() => onPlayItem(item, data)}
+          onLongPress={onLongPressItem ? () => onLongPressItem(item) : undefined}
           onToggleFavorite={!activePlaylist && item.isLiveRadio ? () => onToggleFavorite(item) : undefined}
           onRemove={
             activePlaylist
@@ -280,6 +356,7 @@ export const FavoritesScreen = React.memo(function FavoritesScreen({
                 showDivider={idx < unfavCustomStations.length - 1}
                 accent={accent}
                 onPress={() => onPlayItem(item, unfavCustomStations)}
+                onLongPress={onLongPressItem ? () => onLongPressItem(item) : undefined}
                 onToggleFavorite={() => onToggleFavorite(item)}
                 onRemove={() => confirmDeleteCustom(item)}
                 reduceMotion={reduceMotion}
@@ -293,41 +370,45 @@ export const FavoritesScreen = React.memo(function FavoritesScreen({
         <View style={styles.empty}>
           <AnimatedFaceIcon size={64} color={COLORS.inkDim} reduceMotion={reduceMotion} />
           <Text style={styles.emptyTitle}>
-            {segment === 'saved'
-              ? 'No saved stations'
-              : segment === 'playlists'
-                ? activePlaylist ? 'Playlist is empty' : 'No playlists yet'
-                : 'No recent listening'}
+            {showFilter && libFilter.trim()
+              ? 'No matching items'
+              : segment === 'saved'
+                ? 'No saved stations'
+                : segment === 'playlists'
+                  ? activePlaylist ? 'Playlist is empty' : 'No playlists yet'
+                  : 'No recent listening'}
           </Text>
           <Text style={styles.emptyText}>
-            {segment === 'saved'
-              ? 'Tap the heart on any station to save it here.'
-              : segment === 'playlists'
-                ? activePlaylist
-                  ? 'Open Now Playing and tap "+ List" to add songs or radio stations.'
-                  : 'Mix live radio and local songs into Gym, Night Drive, or Chill.'
-                : 'Stations and tracks you listen to appear here.'}
+            {showFilter && libFilter.trim()
+              ? 'Try a different keyword or clear the filter.'
+              : segment === 'saved'
+                ? 'Tap the heart on any station to save it here.'
+                : segment === 'playlists'
+                  ? activePlaylist
+                    ? 'Open Now Playing and tap "+ List" to add songs or radio stations.'
+                    : 'Mix live radio and local songs into Gym, Night Drive, or Chill.'
+                  : 'Stations and tracks you listen to appear here.'}
           </Text>
           {segment === 'playlists' && !activePlaylist ? (
-            <GlassPressable
-              haptic
-              onPress={() => setNewOpen(true)}
-              style={[styles.ctaBtn, { backgroundColor: accent }]}
-              accessibilityRole="button"
+            <GlassActionButton
+              label="Create Playlist"
+              icon="add"
+              accent={accent}
+              reduceMotion={reduceMotion}
+              onPress={openCreateModal}
+              style={{ marginTop: SPACING.sm }}
               accessibilityLabel="Create new playlist"
-            >
-              <Text style={styles.ctaText}>Create Playlist</Text>
-            </GlassPressable>
+            />
           ) : (
-            <GlassPressable
-              haptic
+            <GlassActionButton
+              label="Browse Radio"
+              icon="radio-outline"
+              accent={accent}
+              reduceMotion={reduceMotion}
               onPress={onBrowseRadio}
-              style={[styles.ctaBtn, { backgroundColor: accent }]}
-              accessibilityRole="button"
+              style={{ marginTop: SPACING.sm }}
               accessibilityLabel="Browse radio stations"
-            >
-              <Text style={styles.ctaText}>Browse Radio</Text>
-            </GlassPressable>
+            />
           )}
           {segment === 'saved' && quickSuggestions.length > 0 ? (
             <View style={styles.suggestWrap}>
@@ -358,56 +439,55 @@ export const FavoritesScreen = React.memo(function FavoritesScreen({
       }
     />
 
-    <Modal visible={newOpen} transparent animationType="fade" onRequestClose={() => setNewOpen(false)}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.modalScrim}
-      >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={() => setNewOpen(false)}
+    <GlassDialog
+      visible={newOpen}
+      onClose={() => setNewOpen(false)}
+      reduceMotion={reduceMotion}
+      accessibilityCloseLabel="Close new playlist dialog"
+    >
+      <Text style={styles.modalTitle}>
+        {editingPlaylistId ? 'Rename Playlist' : 'New Playlist'}
+      </Text>
+      <TextInput
+        value={newName}
+        onChangeText={setNewName}
+        placeholder="e.g. Night Drive, Gym, Chill"
+        placeholderTextColor={COLORS.inkDim}
+        autoFocus
+        returnKeyType="done"
+        onSubmitEditing={submitPlaylist}
+        accessibilityLabel="Playlist name"
+        style={styles.modalInput}
+        maxLength={48}
+      />
+      <View style={styles.modalActions}>
+        <GlassPressable
+          haptic
+          hitSlop={4}
+          onPress={() => {
+            setEditingPlaylistId(null);
+            setNewOpen(false);
+          }}
+          style={styles.clearBtn}
           accessibilityRole="button"
-          accessibilityLabel="Close new playlist dialog"
-        />
-        <View style={styles.modalCard}>
-          <Text style={styles.modalTitle}>New Playlist</Text>
-          <TextInput
-            value={newName}
-            onChangeText={setNewName}
-            placeholder="e.g. Night Drive, Gym, Chill"
-            placeholderTextColor={COLORS.inkDim}
-            autoFocus
-            returnKeyType="done"
-            onSubmitEditing={submitPlaylist}
-            accessibilityLabel="Playlist name"
-            style={styles.modalInput}
-            maxLength={48}
-          />
-          <View style={styles.modalActions}>
-            <GlassPressable
-              haptic
-              hitSlop={4}
-              onPress={() => setNewOpen(false)}
-              style={styles.clearBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel creating playlist"
-            >
-              <Text style={[styles.clearText, { color: COLORS.ink }]}>Cancel</Text>
-            </GlassPressable>
-            <GlassPressable
-              haptic
-              hitSlop={4}
-              onPress={submitPlaylist}
-              style={[styles.clearBtn, { backgroundColor: accent }]}
-              accessibilityRole="button"
-              accessibilityLabel="Create playlist"
-            >
-              <Text style={[styles.clearText, { color: COLORS.obsidian }]}>Create</Text>
-            </GlassPressable>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+          accessibilityLabel="Cancel playlist dialog"
+        >
+          <Text style={[styles.clearText, { color: COLORS.ink }]}>Cancel</Text>
+        </GlassPressable>
+        <GlassPressable
+          haptic
+          hitSlop={4}
+          onPress={submitPlaylist}
+          style={[styles.clearBtn, { backgroundColor: accent }]}
+          accessibilityRole="button"
+          accessibilityLabel={editingPlaylistId ? 'Save playlist name' : 'Create playlist'}
+        >
+          <Text style={[styles.clearText, { color: COLORS.obsidian }]}>
+            {editingPlaylistId ? 'Save' : 'Create'}
+          </Text>
+        </GlassPressable>
+      </View>
+    </GlassDialog>
     </>
   );
 });
@@ -454,6 +534,9 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
   },
   segmentWrap: {
+    marginBottom: SPACING.md,
+  },
+  filterWrap: {
     marginBottom: SPACING.md,
   },
   empty: {
@@ -511,14 +594,15 @@ const styles = StyleSheet.create({
   suggestChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
+    gap: 5,
+    paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: RADIUS.pill,
     backgroundColor: 'rgba(255,255,255,0.08)',
-    maxWidth: 190,
+    maxWidth: 230,
   },
   suggestChipText: {
+    flexShrink: 1,
     fontFamily: FONTS.body,
     fontSize: 12.5,
     color: COLORS.ink,

@@ -23,6 +23,7 @@ interface QueueDrawerModalProps {
   onClose: () => void;
   onSelectIndex: (index: number) => void;
   onRemoveIndex: (index: number) => void;
+  onMoveIndex?: (fromIndex: number, toIndex: number) => void;
   onClearQueue: () => void;
 }
 
@@ -38,6 +39,7 @@ export function QueueDrawerModal({
   onClose,
   onSelectIndex,
   onRemoveIndex,
+  onMoveIndex,
   onClearQueue,
 }: QueueDrawerModalProps) {
   const { height: winH } = useWindowDimensions();
@@ -154,6 +156,32 @@ export function QueueDrawerModal({
                         </Text>
                       </View>
                     </GlassPressable>
+                    {onMoveIndex && queue.length > 1 ? (
+                      <View style={styles.moveCol}>
+                        <GlassPressable
+                          haptic
+                          disabled={index === 0}
+                          scaleTo={0.85}
+                          onPress={() => onMoveIndex(index, index - 1)}
+                          style={styles.moveBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Move ${item.title} up`}
+                        >
+                          <Ionicons name="chevron-up" size={16} color={COLORS.inkMuted} />
+                        </GlassPressable>
+                        <GlassPressable
+                          haptic
+                          disabled={index === queue.length - 1}
+                          scaleTo={0.85}
+                          onPress={() => onMoveIndex(index, index + 1)}
+                          style={styles.moveBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Move ${item.title} down`}
+                        >
+                          <Ionicons name="chevron-down" size={16} color={COLORS.inkMuted} />
+                        </GlassPressable>
+                      </View>
+                    ) : null}
                     <GlassPressable
                       haptic
                       scaleTo={0.86}
@@ -296,8 +324,19 @@ const styles = StyleSheet.create({
     color: COLORS.inkMuted,
     marginTop: 1,
   },
+  moveCol: {
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moveBtn: {
+    width: 34,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   removeBtn: {
-    width: 48,
+    width: 42,
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',

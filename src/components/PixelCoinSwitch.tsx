@@ -10,7 +10,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { triggerSelectionHaptic } from '../utils/haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../theme/tokens';
 
@@ -168,7 +168,7 @@ export function PixelCoinSwitch({
   };
 
   const handleToggle = () => {
-    Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     onValueChange(!value);
   };
 

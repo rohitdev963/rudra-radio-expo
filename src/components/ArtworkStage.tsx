@@ -41,38 +41,80 @@ export function ArtworkStage({
   reduceMotion = false,
 }: ArtworkStageProps) {
   const spin = useRef(new Animated.Value(0)).current;
+  const spinValueRef = useRef(0);
   const pulse = useRef(new Animated.Value(0)).current;
   const arm = useRef(new Animated.Value(isPlaying ? 1 : 0)).current;
+  const sleeveSlide = useRef(new Animated.Value(isPlaying ? 1 : 0)).current;
 
   useEffect(() => {
     if (reduceMotion) {
       arm.setValue(isPlaying ? 1 : 0);
+      sleeveSlide.setValue(isPlaying ? 1 : 0);
       return;
     }
-    Animated.timing(arm, {
-      toValue: isPlaying ? 1 : 0,
-      duration: 380,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [arm, isPlaying, reduceMotion]);
+    Animated.parallel([
+      Animated.timing(arm, {
+        toValue: isPlaying ? 1 : 0,
+        duration: 380,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.spring(sleeveSlide, {
+        toValue: isPlaying ? 1 : 0,
+        tension: 120,
+        friction: 15,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [arm, isPlaying, reduceMotion, sleeveSlide]);
 
   useEffect(() => {
     if (!isPlaying || reduceMotion || styleMode === 'cover') {
-      spin.stopAnimation();
+      spin.stopAnimation((val) => {
+        spinValueRef.current = Number.isFinite(val) ? ((val % 1) + 1) % 1 : 0;
+      });
       return;
     }
-    const loop = Animated.loop(
+    const period = styleMode === 'vinyl' ? 11000 : 4800;
+    let activeLoop: Animated.CompositeAnimation | null = null;
+    let cancelled = false;
+    const startVal = spinValueRef.current;
+    spin.setValue(startVal);
+
+    const startInfinite = () => {
+      if (cancelled) return;
+      spin.setValue(0);
+      spinValueRef.current = 0;
+      activeLoop = Animated.loop(
+        Animated.timing(spin, {
+          toValue: 1,
+          duration: period,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        })
+      );
+      activeLoop.start();
+    };
+
+    if (startVal > 0.005 && startVal < 0.995) {
       Animated.timing(spin, {
         toValue: 1,
-        duration: styleMode === 'vinyl' ? 11000 : 4800,
+        duration: Math.max(80, Math.round((1 - startVal) * period)),
         easing: Easing.linear,
         useNativeDriver: true,
-      })
-    );
-    loop.start();
+      }).start(({ finished }) => {
+        if (finished && !cancelled) startInfinite();
+      });
+    } else {
+      startInfinite();
+    }
+
     return () => {
-      loop.stop();
+      cancelled = true;
+      if (activeLoop) activeLoop.stop();
+      spin.stopAnimation((val) => {
+        spinValueRef.current = Number.isFinite(val) ? ((val % 1) + 1) % 1 : 0;
+      });
     };
   }, [isPlaying, reduceMotion, spin, styleMode]);
 
@@ -110,31 +152,47 @@ export function ArtworkStage({
   });
 
   if (styleMode === 'vinyl') {
-    const discSize = Math.round(size * 0.92);
+    const discSize = Math.round(size * 0.68);
     const labelSize = Math.round(discSize * 0.44);
     const armRotate = arm.interpolate({
       inputRange: [0, 1],
-      outputRange: ['-22deg', '16deg'],
+      outputRange: ['-24deg', '14deg'],
     });
+    const sleeveTx = sleeveSlide.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, -Math.round(size * 0.11)],
+    });
+    const discTx = sleeveSlide.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, Math.round(size * 0.1)],
+    });
+    const discOffsetTop = Math.round((size - discSize) / 2);
     return (
-      <View style={[styles.wrap, { width: size, height: size }]}>
+      <View key="stage-vinyl" style={[styles.wrap, { width: size, height: size }]}>
+        {/* Spinning LP disc tucked behind album sleeve, sliding gracefully out when playing */}
         <Animated.View
+          key="vinyl-disc"
           style={[
             styles.vinylDisc,
             {
+              position: 'absolute',
+              top: discOffsetTop,
+              left: Math.round(size * 0.21),
               width: discSize,
               height: discSize,
               borderRadius: discSize / 2,
-              transform: [{ rotate }],
+              zIndex: 1,
+              elevation: 6,
+              transform: [{ translateX: discTx }, { rotate }],
             },
           ]}
         >
           {/* Outer machined platter bezel & concentric groove rings */}
-          <View style={[styles.platterRim, { inset: 3, borderRadius: discSize }]} />
-          <View style={[styles.groove, { inset: 14, borderRadius: discSize }]} />
-          <View style={[styles.groove, { inset: 28, borderRadius: discSize }]} />
-          <View style={[styles.groove, { inset: 42, borderRadius: discSize }]} />
-          <View style={[styles.groove, { inset: 56, borderRadius: discSize }]} />
+          <View style={[styles.platterRim, { top: 3, right: 3, bottom: 3, left: 3, borderRadius: discSize / 2 }]} />
+          <View style={[styles.groove, { top: 12, right: 12, bottom: 12, left: 12, borderRadius: discSize / 2 }]} />
+          <View style={[styles.groove, { top: 24, right: 24, bottom: 24, left: 24, borderRadius: discSize / 2 }]} />
+          <View style={[styles.groove, { top: 36, right: 36, bottom: 36, left: 36, borderRadius: discSize / 2 }]} />
+          <View style={[styles.groove, { top: 48, right: 48, bottom: 48, left: 48, borderRadius: discSize / 2 }]} />
           {/* Specular turntable sheen wedge */}
           <LinearGradient
             colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.0)', 'rgba(255,255,255,0.11)']}
@@ -167,8 +225,48 @@ export function ArtworkStage({
           </View>
         </Animated.View>
 
+        {/* Square LP jacket sleeve gliding slightly left to reveal the spinning disc */}
+        <Animated.View
+          key="vinyl-sleeve"
+          style={[
+            styles.vinylSleeve,
+            {
+              position: 'absolute',
+              top: discOffsetTop,
+              left: Math.round(size * 0.12),
+              width: discSize,
+              height: discSize,
+              zIndex: 2,
+              elevation: 14,
+              transform: [{ translateX: sleeveTx }],
+            },
+          ]}
+        >
+          <StationArtwork
+            uri={uri}
+            seed={seed}
+            title={title}
+            isLiveRadio={isLiveRadio}
+            size={discSize}
+            borderRadius={12}
+            cropBorder
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0.28)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: 12 }]}
+          />
+          <View pointerEvents="none" style={styles.sleeveEdge} />
+        </Animated.View>
+
         {/* Minimal brushed-metal tonearm pivoting onto grooves while playing */}
-        <View pointerEvents="none" style={styles.tonearmMount}>
+        <View
+          key="vinyl-tonearm"
+          pointerEvents="none"
+          style={[styles.tonearmMount, { top: Math.round(size * 0.08), right: -2, zIndex: 4, elevation: 20 }]}
+        >
           <Animated.View
             style={[
               styles.tonearmPivot,
@@ -191,7 +289,7 @@ export function ArtworkStage({
     const casH = Math.round(size * 0.65);
     const meta = formatBitrate(codec, bitrateKbps) || (isLiveRadio ? 'LIVE FM' : 'HI-FI');
     return (
-      <View style={[styles.wrap, { width: size, height: size }]}>
+      <View key="stage-cassette" style={[styles.wrap, { width: size, height: size }]}>
         <LinearGradient
           colors={['#25262C', '#141519', '#1D1E24']}
           start={{ x: 0, y: 0 }}
@@ -251,9 +349,10 @@ export function ArtworkStage({
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.22, 0.0] });
 
   return (
-    <View style={[styles.wrap, { width: size, height: size }]}>
+    <View key="stage-cover" style={[styles.wrap, { width: size, height: size }]}>
       {isLiveRadio && isPlaying ? (
         <Animated.View
+          key="cover-live-halo"
           pointerEvents="none"
           style={[
             styles.liveHalo,
@@ -291,6 +390,21 @@ const styles = StyleSheet.create({
     position: 'absolute',
     borderWidth: 2,
   },
+  vinylSleeve: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#19191E',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  sleeveEdge: {
+    position: 'absolute',
+    top: 6,
+    bottom: 6,
+    right: 0,
+    width: 3,
+    backgroundColor: 'rgba(0,0,0,0.42)',
+  },
   vinylDisc: {
     backgroundColor: '#111114',
     alignItems: 'center',
@@ -301,7 +415,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 18 },
     shadowOpacity: 0.65,
     shadowRadius: 30,
-    elevation: 20,
   },
   platterRim: {
     position: 'absolute',

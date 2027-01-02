@@ -7,7 +7,7 @@ import {
   StyleProp,
   ViewStyle,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { triggerSelectionHaptic } from '../utils/haptics';
 import { MOTION } from '../theme/tokens';
 
 interface GlassPressableProps extends Omit<PressableProps, 'style'> {
@@ -54,7 +54,7 @@ export function GlassPressable({
 
   const handlePress = (e: GestureResponderEvent) => {
     if (haptic) {
-      Haptics.selectionAsync().catch(() => {});
+      triggerSelectionHaptic();
     }
     onPress?.(e);
   };

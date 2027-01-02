@@ -6,12 +6,13 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Animated,
   Easing,
+  PanResponder,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { triggerSelectionHaptic } from '../utils/haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, FONTS } from '../theme/tokens';
 
@@ -98,10 +99,54 @@ export function RotaryWheelSelector<T extends string | number>({
 
   const handleSpin = () => {
     if (options.length <= 1) return;
-    Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     const nextIdx = (activeIndex + 1) % options.length;
     onChange(options[nextIdx].id);
   };
+
+  // Horizontal flick-to-spin reel (echoing glass-date-reel.tsx) — zero conflict with vertical ScrollView
+  const activeIdxRef = useRef(activeIndex);
+  const optionsRef = useRef(options);
+  const onChangeRef = useRef(onChange);
+  const flickConsumedRef = useRef(false);
+  activeIdxRef.current = activeIndex;
+  optionsRef.current = options;
+  onChangeRef.current = onChange;
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gs) =>
+          optionsRef.current.length > 1 &&
+          Math.abs(gs.dx) > 12 &&
+          Math.abs(gs.dx) > Math.abs(gs.dy) * 1.35,
+        onPanResponderGrant: () => {
+          flickConsumedRef.current = false;
+        },
+        onPanResponderMove: (_, gs) => {
+          if (flickConsumedRef.current) return;
+          const opts = optionsRef.current;
+          if (Math.abs(gs.dx) >= 34) {
+            flickConsumedRef.current = true;
+            const delta = gs.dx < 0 ? 1 : -1;
+            const nextIdx = (activeIdxRef.current + delta + opts.length) % opts.length;
+            triggerSelectionHaptic();
+            onChangeRef.current(opts[nextIdx].id);
+          }
+        },
+        onPanResponderRelease: (_, gs) => {
+          if (flickConsumedRef.current) return;
+          const opts = optionsRef.current;
+          if (Math.abs(gs.vx) > 0.35 && Math.abs(gs.dx) > 12) {
+            const delta = gs.dx < 0 ? 1 : -1;
+            const nextIdx = (activeIdxRef.current + delta + opts.length) % opts.length;
+            triggerSelectionHaptic();
+            onChangeRef.current(opts[nextIdx].id);
+          }
+        },
+      }),
+    []
+  );
 
   const handlePressIn = () => {
     Animated.timing(pressScale, {
@@ -149,7 +194,8 @@ export function RotaryWheelSelector<T extends string | number>({
       onPressOut={handlePressOut}
       accessibilityRole="button"
       accessibilityLabel={`${accessibilityLabel}: ${activeOpt?.label ?? ''}`}
-      accessibilityHint="Double tap to spin to the next option"
+      accessibilityHint="Double tap or swipe left or right to spin"
+      {...panResponder.panHandlers}
     >
       <Animated.View style={[styles.panel, { transform: [{ scale: pressScale }] }]}>
         {/* Pulsing hint pop */}

@@ -11,8 +11,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { AudioItem } from '../types/audio';
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
+import { formatTotalDuration } from '../utils/format';
 import { AnimatedFaceIcon } from '../components/AnimatedFaceIcon';
 import { CurvySearchBar } from '../components/CurvySearchBar';
+import { GlassActionButton } from '../components/GlassActionButton';
 import { GlassPressable } from '../components/GlassPressable';
 import { StationRow } from '../components/StationRow';
 
@@ -34,6 +36,7 @@ interface MusicScreenProps {
   onPickFiles: () => void;
   onToggleHideShort: () => void;
   onPlayTrack: (item: AudioItem, list: AudioItem[]) => void;
+  onLongPressItem?: (item: AudioItem) => void;
   onPlayAllShuffle: (list: AudioItem[]) => void;
   onRemoveImported: (id: string) => void;
 }
@@ -54,11 +57,25 @@ export const MusicScreen = React.memo(function MusicScreen({
   onPickFiles,
   onToggleHideShort,
   onPlayTrack,
+  onLongPressItem,
   onPlayAllShuffle,
   onRemoveImported,
 }: MusicScreenProps) {
   const [filter, setFilter] = useState('');
   const [sortMode, setSortMode] = useState<MusicSort>('az');
+  const [formatFilter, setFormatFilter] = useState<string>('ALL');
+
+  const availableFormats = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const t of tracks) {
+      const fmt = (t.codec || '').trim().toUpperCase();
+      if (fmt) counts.set(fmt, (counts.get(fmt) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([fmt]) => fmt);
+  }, [tracks]);
 
   const hiddenShortCount = useMemo(
     () => tracks.filter((t) => t.durationMs && t.durationMs > 0 && t.durationMs < 30_000).length,
@@ -69,6 +86,7 @@ export const MusicScreen = React.memo(function MusicScreen({
     const q = filter.trim().toLowerCase();
     let list = tracks.filter((t) => {
       if (hideShortClips && t.durationMs && t.durationMs > 0 && t.durationMs < 30_000) return false;
+      if (formatFilter !== 'ALL' && (t.codec || '').trim().toUpperCase() !== formatFilter) return false;
       if (!q) return true;
       return (
         t.title.toLowerCase().includes(q) ||
@@ -84,7 +102,12 @@ export const MusicScreen = React.memo(function MusicScreen({
       list = [...list].sort((a, b) => a.title.localeCompare(b.title));
     }
     return list;
-  }, [tracks, filter, hideShortClips, sortMode]);
+  }, [tracks, filter, hideShortClips, formatFilter, sortMode]);
+
+  const totalDurationLabel = useMemo(() => {
+    const ms = filtered.reduce((sum, t) => sum + (t.durationMs ?? 0), 0);
+    return formatTotalDuration(ms);
+  }, [filtered]);
 
   const listHeader = (
     <View style={styles.headerBlock}>
@@ -95,21 +118,18 @@ export const MusicScreen = React.memo(function MusicScreen({
             {filtered.length !== tracks.length
               ? `${filtered.length} of ${tracks.length} tracks`
               : `${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'}`}
+            {totalDurationLabel ? ` · ${totalDurationLabel}` : ''}
             {importedCount > 0 ? ` · ${importedCount} imported` : ''}
           </Text>
         </View>
-        <GlassPressable
-          haptic
-          hitSlop={4}
-          scaleTo={0.94}
+        <GlassActionButton
+          label="Add"
+          icon="add"
+          accent={accent}
+          reduceMotion={reduceMotion}
           onPress={onPickFiles}
-          style={[styles.addBtn, { backgroundColor: accent }]}
-          accessibilityRole="button"
           accessibilityLabel="Add audio files"
-        >
-          <Ionicons name="add" size={18} color={COLORS.obsidian} />
-          <Text style={styles.addBtnText}>Add</Text>
-        </GlassPressable>
+        />
       </View>
 
       {!hasPermission ? (
@@ -200,6 +220,31 @@ export const MusicScreen = React.memo(function MusicScreen({
                 {hiddenShortCount > 0 ? `Hide <30s (${hiddenShortCount})` : 'Hide <30s'}
               </Text>
             </GlassPressable>
+            {availableFormats.length >= 2 ? (
+              <>
+                <View style={styles.chipSep} />
+                {(['ALL', ...availableFormats] as const).map((fmt) => {
+                  const active = formatFilter === fmt;
+                  return (
+                    <GlassPressable
+                      key={`fmt:${fmt}`}
+                      haptic
+                      hitSlop={4}
+                      scaleTo={0.95}
+                      onPress={() => setFormatFilter(fmt)}
+                      style={[styles.filterChip, active ? { backgroundColor: accent } : null]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={`Filter by format ${fmt}`}
+                    >
+                      <Text style={[styles.filterChipText, active ? styles.filterChipTextActive : null]}>
+                        {fmt}
+                      </Text>
+                    </GlassPressable>
+                  );
+                })}
+              </>
+            ) : null}
           </ScrollView>
 
           <View style={styles.quickRow}>
@@ -260,6 +305,7 @@ export const MusicScreen = React.memo(function MusicScreen({
           trailingLabel={!item.durationMs && item.codec ? item.codec : undefined}
           accent={accent}
           onPress={() => onPlayTrack(item, filtered)}
+          onLongPress={onLongPressItem ? () => onLongPressItem(item) : undefined}
           onRemove={item.source === 'picker' ? () => onRemoveImported(item.id) : undefined}
           reduceMotion={reduceMotion}
         />
@@ -398,6 +444,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
     paddingBottom: SPACING.md,
+  },
+  chipSep: {
+    width: StyleSheet.hairlineWidth,
+    height: 18,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    marginHorizontal: 2,
   },
   filterChip: {
     minHeight: 36,

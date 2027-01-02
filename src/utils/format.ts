@@ -17,6 +17,16 @@ export function formatSeconds(sec: number): string {
   return formatDurationMs(sec * 1000);
 }
 
+export function formatTotalDuration(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '';
+  const totalMins = Math.round(ms / 60_000);
+  if (totalMins < 1) return '<1m';
+  const hrs = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hrs > 0) return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+  return `${mins}m`;
+}
+
 export function formatBitrate(codec?: string, bitrateKbps?: number): string {
   const parts: string[] = [];
   if (bitrateKbps && bitrateKbps > 0) parts.push(`${Math.round(bitrateKbps)} kbps`);

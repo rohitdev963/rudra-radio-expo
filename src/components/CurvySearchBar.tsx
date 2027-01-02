@@ -41,6 +41,21 @@ export function CurvySearchBar({
 }: CurvySearchBarProps) {
   const [focused, setFocused] = useState(false);
   const spin = useRef(new Animated.Value(0)).current;
+  const clearPop = useRef(new Animated.Value(value.length > 0 ? 1 : 0)).current;
+  const hasText = value.length > 0;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      clearPop.setValue(hasText ? 1 : 0);
+      return;
+    }
+    Animated.spring(clearPop, {
+      toValue: hasText ? 1 : 0,
+      tension: 280,
+      friction: 20,
+      useNativeDriver: true,
+    }).start();
+  }, [clearPop, hasText, reduceMotion]);
 
   useEffect(() => {
     if (!focused || reduceMotion) {
@@ -107,17 +122,41 @@ export function CurvySearchBar({
             accessibilityLabel={placeholder}
             style={styles.input}
           />
-          {value.length > 0 ? (
+          <Animated.View
+            pointerEvents={hasText ? 'auto' : 'none'}
+            style={[
+              styles.clearWrap,
+              {
+                opacity: clearPop,
+                transform: [
+                  {
+                    scale: clearPop.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.35, 1],
+                    }),
+                  },
+                  {
+                    translateX: clearPop.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [10, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
             <GlassPressable
               onPress={onClear}
               hitSlop={4}
               style={styles.clearBtn}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
+              accessibilityElementsHidden={!hasText}
+              importantForAccessibility={hasText ? 'auto' : 'no-hide-descendants'}
             >
               <Ionicons name="close-circle" size={18} color={COLORS.inkMuted} />
             </GlassPressable>
-          ) : null}
+          </Animated.View>
         </View>
       </View>
     </View>
@@ -159,6 +198,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: COLORS.ink,
     paddingVertical: 10,
+  },
+  clearWrap: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   clearBtn: {
     width: 44,

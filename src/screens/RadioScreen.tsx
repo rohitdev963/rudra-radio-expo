@@ -1,13 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Image,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -29,6 +25,9 @@ import { isSafeArtworkUrl, isSafePublicHttpsUrl } from '../services/security';
 import { AmpPlayButton } from '../components/AmpPlayButton';
 import { AnimatedFaceIcon } from '../components/AnimatedFaceIcon';
 import { CurvySearchBar } from '../components/CurvySearchBar';
+import { EqBars } from '../components/EqBars';
+import { GlassButtonGroup } from '../components/GlassButtonGroup';
+import { GlassDialog } from '../components/GlassDialog';
 import { GlassPressable } from '../components/GlassPressable';
 import { StationArtwork } from '../components/StationArtwork';
 import { StationRow } from '../components/StationRow';
@@ -37,10 +36,13 @@ interface RadioScreenProps {
   presetsActiveId: string;
   stations: AudioItem[];
   recents?: AudioItem[];
+  quickDial?: (AudioItem | null)[];
+  streamHealth?: Record<string, number>;
   loading: boolean;
   refreshing: boolean;
   errorMessage: string | null;
   searchQuery: string;
+  recentSearches?: string[];
   currentId?: string;
   isPlaying: boolean;
   favoriteIds: Set<string>;
@@ -51,9 +53,15 @@ interface RadioScreenProps {
   onSearchChange: (text: string) => void;
   onSearchSubmit: () => void;
   onClearSearch: () => void;
+  onSelectRecentSearch?: (query: string) => void;
+  onClearRecentSearches?: () => void;
   onRefresh: () => void;
   onPlayStation: (item: AudioItem, list: AudioItem[]) => void;
+  onTogglePlay?: () => void;
+  onLongPressItem?: (item: AudioItem) => void;
   onToggleFavorite: (item: AudioItem) => void;
+  onQuickDialTap?: (slotIdx: number) => void;
+  onQuickDialLongPress?: (slotIdx: number) => void;
   onAddCustomStation: (name: string, url: string, tag: string) => void;
   onSurpriseMe: () => void;
 }
@@ -62,10 +70,13 @@ export const RadioScreen = React.memo(function RadioScreen({
   presetsActiveId,
   stations,
   recents = [],
+  quickDial = [],
+  streamHealth = {},
   loading,
   refreshing,
   errorMessage,
   searchQuery,
+  recentSearches = [],
   currentId,
   isPlaying,
   favoriteIds,
@@ -76,9 +87,15 @@ export const RadioScreen = React.memo(function RadioScreen({
   onSearchChange,
   onSearchSubmit,
   onClearSearch,
+  onSelectRecentSearch,
+  onClearRecentSearches,
   onRefresh,
   onPlayStation,
+  onTogglePlay,
+  onLongPressItem,
   onToggleFavorite,
+  onQuickDialTap,
+  onQuickDialLongPress,
   onAddCustomStation,
   onSurpriseMe,
 }: RadioScreenProps) {
@@ -88,6 +105,16 @@ export const RadioScreen = React.memo(function RadioScreen({
   const [customTag, setCustomTag] = useState('');
   const urlInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const tagInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const presetsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+
+  useEffect(() => {
+    const idx = RADIO_PRESETS.findIndex((p) => p.id === presetsActiveId);
+    if (idx < 0) return;
+    presetsScrollRef.current?.scrollTo({
+      x: Math.max(0, idx * 78 - 110),
+      animated: !reduceMotion,
+    });
+  }, [presetsActiveId, reduceMotion]);
 
   const submitCustomStation = () => {
     const name = customName.trim();
@@ -109,7 +136,15 @@ export const RadioScreen = React.memo(function RadioScreen({
 
   const isSearching = searchQuery.trim().length > 0;
   const featured = !isSearching && stations.length > 0 ? stations[0] : null;
-  const listStations = featured && stations.length > 1 ? stations.slice(1) : stations;
+  const listStations = useMemo(() => {
+    const base = featured && stations.length > 1 ? stations.slice(1) : stations;
+    if (Object.keys(streamHealth).length === 0) return base;
+    return [...base].sort((a, b) => {
+      const fa = (streamHealth[a.streamUrl.trim().toLowerCase()] ?? 0) >= 2 ? 1 : 0;
+      const fb = (streamHealth[b.streamUrl.trim().toLowerCase()] ?? 0) >= 2 ? 1 : 0;
+      return fa - fb;
+    });
+  }, [featured, stations, streamHealth]);
   const featuredSafeArt =
     featured?.artworkUrl && isSafeArtworkUrl(featured.artworkUrl)
       ? featured.artworkUrl
@@ -117,18 +152,26 @@ export const RadioScreen = React.memo(function RadioScreen({
   const [spotTint] = paletteForSeed(featured?.id ?? featured?.title ?? 'Rudra');
   const activePresetLabel = RADIO_PRESETS.find((p) => p.id === presetsActiveId)?.label ?? 'Featured';
 
+  const isFeaturedCurrent = Boolean(featured && currentId === featured.id);
+  const isFeaturedPlaying = isFeaturedCurrent && isPlaying;
+  const handleFeaturedAction = () => {
+    if (!featured) return;
+    if (isFeaturedCurrent && onTogglePlay) onTogglePlay();
+    else onPlayStation(featured, stations);
+  };
+
   const listHeader = (
     <View>
       {/* Clean header with Lucky & Add Stream actions */}
       <View style={styles.header}>
         <Text style={styles.pageTitle}>Radio</Text>
-        <View style={styles.headerActions}>
+        <GlassButtonGroup compact>
           <GlassPressable
             haptic
             hitSlop={4}
-            scaleTo={0.92}
+            scaleTo={0.9}
             onPress={onSurpriseMe}
-            style={styles.headerIconBtn}
+            style={styles.headerGroupBtn}
             accessibilityRole="button"
             accessibilityLabel="Surprise me with a random station"
           >
@@ -137,15 +180,15 @@ export const RadioScreen = React.memo(function RadioScreen({
           <GlassPressable
             haptic
             hitSlop={4}
-            scaleTo={0.92}
+            scaleTo={0.9}
             onPress={() => setAddOpen(true)}
-            style={styles.headerIconBtn}
+            style={styles.headerGroupBtn}
             accessibilityRole="button"
             accessibilityLabel="Add custom HTTPS radio stream"
           >
             <Ionicons name="add" size={22} color={COLORS.ink} />
           </GlassPressable>
-        </View>
+        </GlassButtonGroup>
       </View>
 
       {/* Uiverse curvy-earwig-22 inspired rotating-border search bar */}
@@ -159,6 +202,46 @@ export const RadioScreen = React.memo(function RadioScreen({
           onClear={onClearSearch}
           reduceMotion={reduceMotion}
         />
+        {!isSearching && recentSearches.length > 0 && onSelectRecentSearch ? (
+          <View style={styles.recentSearchRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.recentSearchScroll}
+            >
+              {recentSearches.map((q) => (
+                <GlassPressable
+                  key={`sq:${q}`}
+                  haptic
+                  hitSlop={4}
+                  scaleTo={0.94}
+                  onPress={() => onSelectRecentSearch(q)}
+                  style={styles.recentSearchChip}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Search ${q}`}
+                >
+                  <Ionicons name="time-outline" size={12} color={COLORS.inkDim} />
+                  <Text numberOfLines={1} style={styles.recentSearchText}>
+                    {q}
+                  </Text>
+                </GlassPressable>
+              ))}
+              {onClearRecentSearches ? (
+                <GlassPressable
+                  haptic
+                  hitSlop={4}
+                  scaleTo={0.92}
+                  onPress={onClearRecentSearches}
+                  style={styles.recentSearchClear}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear recent searches"
+                >
+                  <Ionicons name="close" size={13} color={COLORS.inkDim} />
+                </GlassPressable>
+              ) : null}
+            </ScrollView>
+          </View>
+        ) : null}
       </View>
 
       {/* Editorial spotlight card */}
@@ -166,10 +249,14 @@ export const RadioScreen = React.memo(function RadioScreen({
         <GlassPressable
           haptic
           scaleTo={0.985}
-          onPress={() => onPlayStation(featured, stations)}
+          onPress={handleFeaturedAction}
           style={styles.spotlight}
           accessibilityRole="button"
-          accessibilityLabel={`Play featured station ${featured.title}`}
+          accessibilityLabel={
+            isFeaturedPlaying
+              ? `Pause featured station ${featured.title}`
+              : `Play featured station ${featured.title}`
+          }
         >
           <LinearGradient
             colors={[spotTint, COLORS.obsidianElevated]}
@@ -196,12 +283,13 @@ export const RadioScreen = React.memo(function RadioScreen({
                 {`${activePresetLabel} · ${featured.subtitle}`}
               </Text>
               <AmpPlayButton
-                isPlaying={currentId === featured.id && isPlaying}
+                isPlaying={isFeaturedPlaying}
+                playingLabel={onTogglePlay ? 'Pause' : 'Playing'}
                 reduceMotion={reduceMotion}
-                onPress={() => onPlayStation(featured, stations)}
+                onPress={handleFeaturedAction}
                 accessibilityLabel={
-                  currentId === featured.id && isPlaying
-                    ? `${featured.title} is playing`
+                  isFeaturedPlaying
+                    ? `Pause ${featured.title}`
                     : `Play featured station ${featured.title}`
                 }
               />
@@ -221,45 +309,136 @@ export const RadioScreen = React.memo(function RadioScreen({
         </GlassPressable>
       ) : null}
 
-      {/* Recently Played quick strip */}
+      {/* Braun pocket-radio quick-dial presets (1-5) */}
+      {!isSearching && quickDial.length > 0 && onQuickDialTap ? (
+        <View style={styles.quickDialWrap}>
+          <GlassButtonGroup fullWidth>
+            {quickDial.map((slot, idx) => {
+              const active = Boolean(slot && slot.id === currentId);
+              const filled = Boolean(slot);
+              return (
+                <GlassPressable
+                  key={`qd:${idx}`}
+                  haptic
+                  scaleTo={0.92}
+                  onPress={() => onQuickDialTap(idx)}
+                  onLongPress={onQuickDialLongPress ? () => onQuickDialLongPress(idx) : undefined}
+                  delayLongPress={360}
+                  containerStyle={{ flex: 1 }}
+                  style={[
+                    styles.quickDialSlot,
+                    active ? { backgroundColor: `${accent}22` } : null,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    slot
+                      ? `Preset ${idx + 1}: ${slot.title}. Long press to reassign`
+                      : `Empty preset ${idx + 1}. Tap or long press to pin current station`
+                  }
+                >
+                  <Text
+                    style={[
+                      styles.quickDialNum,
+                      filled ? { color: active ? accent : COLORS.ink } : { color: COLORS.inkDim },
+                    ]}
+                  >
+                    {idx + 1}
+                  </Text>
+                  <View
+                    style={[
+                      styles.quickDialDot,
+                      filled
+                        ? { backgroundColor: active ? accent : 'rgba(255,255,255,0.45)' }
+                        : { backgroundColor: 'rgba(255,255,255,0.10)' },
+                    ]}
+                  />
+                </GlassPressable>
+              );
+            })}
+          </GlassButtonGroup>
+        </View>
+      ) : null}
+
+      {/* Recently Played quick strip (momentum snap carousel) */}
       {!isSearching && recents.length > 0 ? (
         <View style={styles.recentWrap}>
           <Text style={styles.recentLabel}>Jump back in</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.recentRow}
-          >
-            {recents.slice(0, 8).map((item) => (
-              <GlassPressable
-                key={`rec:${item.id}`}
-                haptic
-                scaleTo={0.95}
-                onPress={() => onPlayStation(item, recents)}
-                style={styles.recentCard}
-                accessibilityRole="button"
-                accessibilityLabel={`Play recent ${item.title}`}
-              >
-                <StationArtwork
-                  uri={item.artworkUrl}
-                  seed={item.id}
-                  title={item.title}
-                  isLiveRadio={item.isLiveRadio}
-                  size={68}
-                  borderRadius={12}
-                  cropBorder={item.isLiveRadio}
-                />
-                <Text numberOfLines={1} style={styles.recentTitle}>
-                  {item.title}
-                </Text>
-              </GlassPressable>
-            ))}
-          </ScrollView>
+          <View style={styles.recentScrollWrap}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={82}
+              decelerationRate="fast"
+              snapToAlignment="start"
+              contentContainerStyle={styles.recentRow}
+            >
+            {recents.slice(0, 8).map((item) => {
+              const isRecCurrent = item.id === currentId;
+              return (
+                <GlassPressable
+                  key={`rec:${item.id}`}
+                  haptic
+                  scaleTo={0.95}
+                  onPress={() => onPlayStation(item, recents)}
+                  onLongPress={onLongPressItem ? () => onLongPressItem(item) : undefined}
+                  delayLongPress={360}
+                  style={styles.recentCard}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Play recent ${item.title}${isRecCurrent ? ', currently active' : ''}`}
+                >
+                  <View
+                    style={[
+                      styles.recentArtWrap,
+                      isRecCurrent ? { borderColor: accent } : null,
+                    ]}
+                  >
+                    <StationArtwork
+                      uri={item.artworkUrl}
+                      seed={item.id}
+                      title={item.title}
+                      isLiveRadio={item.isLiveRadio}
+                      size={68}
+                      borderRadius={11}
+                      cropBorder={item.isLiveRadio}
+                    />
+                    {isRecCurrent ? (
+                      <View style={styles.recentEqOverlay}>
+                        <EqBars
+                          active={isPlaying}
+                          size="sm"
+                          color={item.isLiveRadio ? COLORS.liveCoral : accent}
+                          reduceMotion={reduceMotion}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.recentTitle,
+                      isRecCurrent ? { color: accent, fontFamily: FONTS.heading } : null,
+                    ]}
+                  >
+                    {item.title}
+                  </Text>
+                </GlassPressable>
+              );
+            })}
+            </ScrollView>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(11,11,13,0)', 'rgba(11,11,13,0.72)']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.recentRightFade}
+            />
+          </View>
         </View>
       ) : null}
 
       {/* Restrained genre chips */}
       <ScrollView
+        ref={presetsScrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.presetsRow}
@@ -351,9 +530,11 @@ export const RadioScreen = React.memo(function RadioScreen({
           isCurrent={item.id === currentId}
           isPlaying={item.id === currentId && isPlaying}
           isFavorite={favoriteIds.has(item.id)}
+          warning={(streamHealth[item.streamUrl.trim().toLowerCase()] ?? 0) >= 2}
           showDivider={index < listStations.length - 1}
           accent={accent}
           onPress={() => onPlayStation(item, stations)}
+          onLongPress={onLongPressItem ? () => onLongPressItem(item) : undefined}
           onToggleFavorite={() => onToggleFavorite(item)}
           reduceMotion={reduceMotion}
         />
@@ -380,85 +561,77 @@ export const RadioScreen = React.memo(function RadioScreen({
       }
     />
 
-    <Modal visible={addOpen} transparent animationType="fade" onRequestClose={() => setAddOpen(false)}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.modalScrim}
-      >
-        <Pressable
-          style={StyleSheet.absoluteFill}
+    <GlassDialog
+      visible={addOpen}
+      onClose={() => setAddOpen(false)}
+      reduceMotion={reduceMotion}
+      accessibilityCloseLabel="Close add custom stream dialog"
+    >
+      <Text style={styles.modalTitle}>Add Custom Stream</Text>
+      <Text style={styles.modalHint}>
+        Paste any public HTTPS radio URL (.mp3, .aac, .m3u8).
+      </Text>
+      <TextInput
+        value={customName}
+        onChangeText={setCustomName}
+        placeholder="Station name"
+        placeholderTextColor={COLORS.inkDim}
+        autoFocus
+        returnKeyType="next"
+        blurOnSubmit={false}
+        onSubmitEditing={() => urlInputRef.current?.focus()}
+        accessibilityLabel="Custom station name"
+        style={styles.modalInput}
+      />
+      <TextInput
+        ref={urlInputRef}
+        value={customUrl}
+        onChangeText={setCustomUrl}
+        placeholder="https://stream.example.com/live.mp3"
+        placeholderTextColor={COLORS.inkDim}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        returnKeyType="next"
+        blurOnSubmit={false}
+        onSubmitEditing={() => tagInputRef.current?.focus()}
+        accessibilityLabel="Custom stream HTTPS URL"
+        style={styles.modalInput}
+      />
+      <TextInput
+        ref={tagInputRef}
+        value={customTag}
+        onChangeText={setCustomTag}
+        placeholder="Genre or city (optional)"
+        placeholderTextColor={COLORS.inkDim}
+        returnKeyType="done"
+        onSubmitEditing={submitCustomStation}
+        accessibilityLabel="Custom station genre or city"
+        style={styles.modalInput}
+      />
+      <View style={styles.modalActions}>
+        <GlassPressable
+          haptic
+          hitSlop={4}
           onPress={() => setAddOpen(false)}
+          style={styles.modalGhostBtn}
           accessibilityRole="button"
-          accessibilityLabel="Close add custom stream dialog"
-        />
-        <View style={styles.modalCard}>
-          <Text style={styles.modalTitle}>Add Custom Stream</Text>
-          <Text style={styles.modalHint}>
-            Paste any public HTTPS radio URL (.mp3, .aac, .m3u8).
-          </Text>
-          <TextInput
-            value={customName}
-            onChangeText={setCustomName}
-            placeholder="Station name"
-            placeholderTextColor={COLORS.inkDim}
-            autoFocus
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => urlInputRef.current?.focus()}
-            accessibilityLabel="Custom station name"
-            style={styles.modalInput}
-          />
-          <TextInput
-            ref={urlInputRef}
-            value={customUrl}
-            onChangeText={setCustomUrl}
-            placeholder="https://stream.example.com/live.mp3"
-            placeholderTextColor={COLORS.inkDim}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => tagInputRef.current?.focus()}
-            accessibilityLabel="Custom stream HTTPS URL"
-            style={styles.modalInput}
-          />
-          <TextInput
-            ref={tagInputRef}
-            value={customTag}
-            onChangeText={setCustomTag}
-            placeholder="Genre or city (optional)"
-            placeholderTextColor={COLORS.inkDim}
-            returnKeyType="done"
-            onSubmitEditing={submitCustomStation}
-            accessibilityLabel="Custom station genre or city"
-            style={styles.modalInput}
-          />
-          <View style={styles.modalActions}>
-            <GlassPressable
-              haptic
-              hitSlop={4}
-              onPress={() => setAddOpen(false)}
-              style={styles.modalGhostBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel adding custom station"
-            >
-              <Text style={styles.modalGhostText}>Cancel</Text>
-            </GlassPressable>
-            <GlassPressable
-              haptic
-              hitSlop={4}
-              onPress={submitCustomStation}
-              style={[styles.modalPrimaryBtn, { backgroundColor: accent }]}
-              accessibilityRole="button"
-              accessibilityLabel="Save custom station"
-            >
-              <Text style={styles.modalPrimaryText}>Save Station</Text>
-            </GlassPressable>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+          accessibilityLabel="Cancel adding custom station"
+        >
+          <Text style={styles.modalGhostText}>Cancel</Text>
+        </GlassPressable>
+        <GlassPressable
+          haptic
+          hitSlop={4}
+          onPress={submitCustomStation}
+          style={[styles.modalPrimaryBtn, { backgroundColor: accent }]}
+          accessibilityRole="button"
+          accessibilityLabel="Save custom station"
+        >
+          <Text style={styles.modalPrimaryText}>Save Station</Text>
+        </GlassPressable>
+      </View>
+    </GlassDialog>
     </>
   );
 });
@@ -475,21 +648,46 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 12,
   },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerIconBtn: {
+  headerGroupBtn: {
     width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  recentScrollWrap: {
+    position: 'relative',
+  },
+  recentRightFade: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: 24,
+  },
   recentWrap: {
     marginBottom: SPACING.md,
+  },
+  quickDialWrap: {
+    marginHorizontal: SPACING.lg,
+    marginBottom: SPACING.md,
+  },
+  quickDialSlot: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    borderRadius: RADIUS.pill,
+  },
+  quickDialNum: {
+    fontFamily: FONTS.mono,
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
+  },
+  quickDialDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
   recentLabel: {
     fontFamily: FONTS.heading,
@@ -507,6 +705,24 @@ const styles = StyleSheet.create({
     width: 72,
     alignItems: 'center',
     gap: 5,
+  },
+  recentArtWrap: {
+    width: 72,
+    height: 72,
+    borderRadius: 13,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  recentEqOverlay: {
+    position: 'absolute',
+    inset: 0,
+    backgroundColor: 'rgba(0,0,0,0.52)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   recentTitle: {
     fontFamily: FONTS.body,
@@ -590,6 +806,38 @@ const styles = StyleSheet.create({
   searchOuter: {
     marginHorizontal: SPACING.lg,
     marginBottom: SPACING.lg,
+  },
+  recentSearchRow: {
+    marginTop: 8,
+  },
+  recentSearchScroll: {
+    gap: 6,
+    alignItems: 'center',
+  },
+  recentSearchChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  recentSearchText: {
+    fontFamily: FONTS.body,
+    fontSize: 12,
+    color: COLORS.inkMuted,
+    maxWidth: 130,
+  },
+  recentSearchClear: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   spotlight: {
     marginHorizontal: SPACING.lg,

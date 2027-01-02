@@ -19,6 +19,12 @@ export interface Playlist {
   createdAt: number;
 }
 
+export interface IcyLogEntry {
+  title: string;
+  stationTitle: string;
+  at: number;
+}
+
 export interface AudioItem {
   id: string;
   title: string;
@@ -111,7 +117,7 @@ export const RADIO_PRESETS: readonly RadioPreset[] = [
   {
     id: 'top',
     label: 'Global Top',
-    path: '/json/stations/topclick/40?hidebroken=true',
+    path: '/json/stations/search?hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=40',
   },
 ] as const;
 
@@ -124,6 +130,7 @@ export interface AppSettings {
   artworkStyle: ArtworkStyle;
   daylightMood: boolean;
   hideShortClips: boolean;
+  hapticsEnabled: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -135,4 +142,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   artworkStyle: 'cover',
   daylightMood: false,
   hideShortClips: true,
+  hapticsEnabled: true,
 };

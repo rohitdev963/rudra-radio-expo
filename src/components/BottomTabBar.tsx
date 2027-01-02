@@ -1,7 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+/*
+ * Motion laws adapted from Liquid Glass UI (glass-tab-bar-motion.ts)
+ * MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen
+ * Upstream notice: Copyright (c) 2026 Glass HQ, unzoid, ktiays (UiUi/IPR/Respring)
+ */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   LayoutChangeEvent,
+  PanResponder,
   StyleSheet,
   Text,
   View,
@@ -10,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { TabId } from '../types/audio';
 import { COLORS, FONTS } from '../theme/tokens';
+import { triggerSelectionHaptic } from '../utils/haptics';
 import { GlassPressable } from './GlassPressable';
 
 interface BottomTabBarProps {
@@ -33,10 +40,17 @@ const TABS: readonly {
 ];
 
 const BAR_PAD = 6;
+const MAX_PULL_PX = 24;
+
+// Tanh rubberband resistance echoing glass-tab-bar-motion.ts `soft()`
+function rubberPull(overPx: number): number {
+  if (overPx === 0) return 0;
+  return MAX_PULL_PX * Math.tanh(overPx / 72);
+}
 
 /**
- * Floating dark specular glass tab bar with a damped travelling pill lens
- * (inspired by liquid-glass GlassTabBar — zero backdrop blur overhead on Android).
+ * Floating dark specular glass tab bar with a travelling pill lens,
+ * drag-to-scrub tab tracking, lifted lens swell, and tanh rubberband end-pull.
  */
 export const BottomTabBar = React.memo(function BottomTabBar({
   activeTab,
@@ -48,25 +62,147 @@ export const BottomTabBar = React.memo(function BottomTabBar({
   const [barWidth, setBarWidth] = useState(0);
   const activeIndex = Math.max(0, TABS.findIndex((t) => t.id === activeTab));
   const translateX = useRef(new Animated.Value(0)).current;
+  const lensLift = useRef(new Animated.Value(0)).current;
+  const barPullX = useRef(new Animated.Value(0)).current;
+  const barStretchX = useRef(new Animated.Value(1)).current;
   const hasMeasuredRef = useRef(false);
+  const slotWRef = useRef(0);
+  const barWRef = useRef(0);
+  const activeIdxRef = useRef(activeIndex);
+  const draggingRef = useRef(false);
+  const onSelectRef = useRef(onSelect);
+  const lastHoverIdxRef = useRef(activeIndex);
 
+  activeIdxRef.current = activeIndex;
+  onSelectRef.current = onSelect;
   const slotW = barWidth > 0 ? (barWidth - BAR_PAD * 2) / TABS.length : 0;
+  slotWRef.current = slotW;
+  barWRef.current = barWidth;
 
   useEffect(() => {
-    if (slotW <= 0) return;
+    if (slotW <= 0 || draggingRef.current) return;
     const target = activeIndex * slotW;
     if (!hasMeasuredRef.current || reduceMotion) {
       hasMeasuredRef.current = true;
       translateX.setValue(target);
       return;
     }
+    // TAB_BAR.settle { response: 0.4, damping: 0.85 }
     Animated.spring(translateX, {
       toValue: target,
-      tension: 260,
-      friction: 26,
+      tension: 245,
+      friction: 24,
       useNativeDriver: true,
     }).start();
   }, [activeIndex, slotW, reduceMotion, translateX]);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gs) =>
+          slotWRef.current > 0 && Math.abs(gs.dx) > 10 && Math.abs(gs.dx) > Math.abs(gs.dy) * 1.25,
+        onPanResponderGrant: () => {
+          draggingRef.current = true;
+          lastHoverIdxRef.current = activeIdxRef.current;
+          if (!reduceMotion) {
+            Animated.spring(lensLift, {
+              toValue: 1,
+              tension: 280,
+              friction: 24,
+              useNativeDriver: true,
+            }).start();
+          }
+        },
+        onPanResponderMove: (_, gs) => {
+          const sw = slotWRef.current;
+          if (sw <= 0) return;
+          const maxX = sw * (TABS.length - 1);
+          const rawX = activeIdxRef.current * sw + gs.dx;
+          const clampedX = Math.max(0, Math.min(maxX, rawX));
+          translateX.setValue(clampedX);
+
+          const overPx = rawX < 0 ? rawX : rawX > maxX ? rawX - maxX : 0;
+          if (!reduceMotion) {
+            const pulled = rubberPull(overPx);
+            barPullX.setValue(pulled);
+            barStretchX.setValue(1 + Math.min(0.035, Math.abs(pulled) / 700));
+          }
+
+          const hoverIdx = Math.max(0, Math.min(TABS.length - 1, Math.round(clampedX / sw)));
+          if (hoverIdx !== lastHoverIdxRef.current) {
+            lastHoverIdxRef.current = hoverIdx;
+            triggerSelectionHaptic();
+          }
+        },
+        onPanResponderRelease: (_, gs) => {
+          draggingRef.current = false;
+          const sw = slotWRef.current;
+          const maxX = sw * (TABS.length - 1);
+          const rawX = activeIdxRef.current * sw + gs.dx;
+          const clampedX = Math.max(0, Math.min(maxX, rawX));
+          const targetIdx = sw > 0
+            ? Math.max(0, Math.min(TABS.length - 1, Math.round(clampedX / sw)))
+            : activeIdxRef.current;
+
+          if (targetIdx !== activeIdxRef.current) {
+            onSelectRef.current(TABS[targetIdx].id);
+          }
+
+          if (reduceMotion) {
+            translateX.setValue(targetIdx * sw);
+            lensLift.setValue(0);
+            barPullX.setValue(0);
+            barStretchX.setValue(1);
+            return;
+          }
+
+          Animated.parallel([
+            Animated.spring(translateX, {
+              toValue: targetIdx * sw,
+              tension: 245,
+              friction: 24,
+              useNativeDriver: true,
+            }),
+            Animated.spring(lensLift, {
+              toValue: 0,
+              tension: 260,
+              friction: 24,
+              useNativeDriver: true,
+            }),
+            Animated.spring(barPullX, {
+              toValue: 0,
+              tension: 260,
+              friction: 16,
+              useNativeDriver: true,
+            }),
+            Animated.spring(barStretchX, {
+              toValue: 1,
+              tension: 260,
+              friction: 16,
+              useNativeDriver: true,
+            }),
+          ]).start();
+        },
+        onPanResponderTerminate: () => {
+          draggingRef.current = false;
+          const sw = slotWRef.current;
+          if (reduceMotion) {
+            translateX.setValue(activeIdxRef.current * sw);
+            lensLift.setValue(0);
+            barPullX.setValue(0);
+            barStretchX.setValue(1);
+            return;
+          }
+          Animated.parallel([
+            Animated.spring(translateX, { toValue: activeIdxRef.current * sw, useNativeDriver: true }),
+            Animated.spring(lensLift, { toValue: 0, useNativeDriver: true }),
+            Animated.spring(barPullX, { toValue: 0, useNativeDriver: true }),
+            Animated.spring(barStretchX, { toValue: 1, useNativeDriver: true }),
+          ]).start();
+        },
+      }),
+    [barPullX, barStretchX, lensLift, reduceMotion, translateX]
+  );
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
@@ -76,10 +212,19 @@ export const BottomTabBar = React.memo(function BottomTabBar({
   };
 
   const isDefaultWhite = accent.toLowerCase() === COLORS.primary.toLowerCase();
+  const lensScaleX = lensLift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] });
+  const lensScaleY = lensLift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
 
   return (
     <View style={styles.outer}>
-      <View onLayout={handleLayout} style={styles.bar}>
+      <Animated.View
+        onLayout={handleLayout}
+        style={[
+          styles.bar,
+          { transform: [{ translateX: barPullX }, { scaleX: barStretchX }] },
+        ]}
+        {...panResponder.panHandlers}
+      >
         <LinearGradient
           pointerEvents="none"
           colors={['rgba(36, 36, 44, 0.94)', 'rgba(17, 17, 21, 0.97)']}
@@ -104,7 +249,7 @@ export const BottomTabBar = React.memo(function BottomTabBar({
               {
                 width: slotW,
                 borderColor: isDefaultWhite ? 'rgba(255,255,255,0.18)' : `${accent}52`,
-                transform: [{ translateX }],
+                transform: [{ translateX }, { scaleX: lensScaleX }, { scaleY: lensScaleY }],
               },
             ]}
           >
@@ -157,7 +302,7 @@ export const BottomTabBar = React.memo(function BottomTabBar({
             </GlassPressable>
           );
         })}
-      </View>
+      </Animated.View>
     </View>
   );
 });

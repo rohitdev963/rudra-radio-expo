@@ -19,18 +19,18 @@ interface PlayerBackdropProps {
 }
 
 const STAR_SEEDS = [
-  { x: 0.12, y: 0.08, s: 2, d: 2100 },
-  { x: 0.28, y: 0.16, s: 1.5, d: 2800 },
-  { x: 0.48, y: 0.06, s: 2.5, d: 1900 },
-  { x: 0.72, y: 0.13, s: 2, d: 2500 },
-  { x: 0.88, y: 0.09, s: 1.5, d: 3100 },
-  { x: 0.18, y: 0.34, s: 1.5, d: 2700 },
-  { x: 0.82, y: 0.31, s: 2.2, d: 2200 },
-  { x: 0.38, y: 0.46, s: 1.5, d: 2900 },
-  { x: 0.64, y: 0.54, s: 2, d: 2400 },
-  { x: 0.14, y: 0.68, s: 2.2, d: 2600 },
-  { x: 0.9, y: 0.72, s: 1.6, d: 2050 },
-  { x: 0.52, y: 0.84, s: 2, d: 2750 },
+  { x: 0.12, y: 0.08, s: 1.5, d: 2100 },
+  { x: 0.28, y: 0.14, s: 1.2, d: 2800 },
+  { x: 0.48, y: 0.06, s: 1.8, d: 1900 },
+  { x: 0.72, y: 0.12, s: 1.5, d: 2500 },
+  { x: 0.88, y: 0.09, s: 1.2, d: 3100 },
+  { x: 0.18, y: 0.28, s: 1.2, d: 2700 },
+  { x: 0.82, y: 0.26, s: 1.6, d: 2200 },
+  { x: 0.38, y: 0.38, s: 1.2, d: 2900 },
+  { x: 0.64, y: 0.44, s: 1.5, d: 2400 },
+  { x: 0.14, y: 0.56, s: 1.4, d: 2600 },
+  { x: 0.9, y: 0.62, s: 1.3, d: 2050 },
+  { x: 0.52, y: 0.74, s: 1.4, d: 2750 },
 ];
 
 /**
@@ -49,7 +49,7 @@ export function PlayerBackdrop({
   const bg = daylightMood ? theme.dayBg : theme.nightBg;
   const driftA = useRef(new Animated.Value(0)).current;
   const driftB = useRef(new Animated.Value(0)).current;
-  const twinkle = useRef(new Animated.Value(0.35)).current;
+  const twinkle = useRef(new Animated.Value(0.18)).current;
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
@@ -65,7 +65,7 @@ export function PlayerBackdrop({
       twinkle.stopAnimation();
       driftA.setValue(0.35);
       driftB.setValue(0.65);
-      twinkle.setValue(0.6);
+      twinkle.setValue(0.24);
       return;
     }
     const loopA = Animated.loop(
@@ -103,14 +103,14 @@ export function PlayerBackdrop({
     const loopTwinkle = Animated.loop(
       Animated.sequence([
         Animated.timing(twinkle, {
-          toValue: 1,
-          duration: 2400,
+          toValue: 0.38,
+          duration: 2600,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(twinkle, {
-          toValue: 0.28,
-          duration: 2400,
+          toValue: 0.1,
+          duration: 2600,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
@@ -202,7 +202,7 @@ export function PlayerBackdrop({
                   width: star.s,
                   height: star.s,
                   borderRadius: star.s,
-                  opacity: idx % 2 === 0 ? twinkle : 0.55,
+                  opacity: idx % 2 === 0 ? twinkle : 0.18,
                   backgroundColor: idx % 4 === 0 ? '#FFE2B3' : '#FFFFFF',
                 },
               ]}
